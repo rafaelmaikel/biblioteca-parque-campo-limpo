@@ -1,0 +1,15 @@
+# dependências e saídas locais
+node_modules/
+dist/
+_ver/
+__pycache__/
+*.pyc
+# binários sem compressão (no repositório ficam só os .gz)
+build/*.bin
+# entradas que não estão no repositório: a geometria bruta das sondas e as figuras de origem do caderno
+sonda/
+figuras_do_caderno/
+# sistema
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,464 @@
+[
+ {
+  "nivel": "+15,00",
+  "sub": "palco e plateia · foyer +16,90",
+  "rot": "palco e plateia",
+  "amb": [
+   [
+    "1",
+    "Plateia",
+    "B",
+    "375,0"
+   ],
+   [
+    "2",
+    "Foyer",
+    "B",
+    "243,4"
+   ],
+   [
+    "3",
+    "Palco e coxias",
+    "B",
+    "144,6"
+   ],
+   [
+    "4",
+    "Controle de áudio e som",
+    "B",
+    "19,8"
+   ],
+   [
+    "5",
+    "Camarim coletivo 1",
+    "apoio",
+    "27,4"
+   ],
+   [
+    "6",
+    "Camarim coletivo 2",
+    "apoio",
+    "27,4"
+   ],
+   [
+    "7",
+    "Sanitário fem.",
+    "apoio",
+    "16,8"
+   ],
+   [
+    "8",
+    "Sanitário masc.",
+    "apoio",
+    "16,8"
+   ],
+   [
+    "9",
+    "Depósito",
+    "apoio",
+    "14,8"
+   ],
+   [
+    "10",
+    "Depósito",
+    "apoio",
+    "10,1"
+   ],
+   [
+    "11",
+    "Depósito",
+    "apoio",
+    "10,1"
+   ],
+   [
+    "12",
+    "Sanitário PcD",
+    "apoio",
+    "4,5"
+   ],
+   [
+    "13",
+    "Sanitário PcD",
+    "apoio",
+    "4,3"
+   ]
+  ],
+  "circ": [
+   "circulação (halls, galerias, escadas e núcleos)",
+   "63,8"
+  ],
+  "total": "978,8",
+  "setor": "por setor: B 783 · circ. 64 · apoio 132"
+ },
+ {
+  "nivel": "+18,00",
+  "sub": "patamar · galerias, oficinas e convivência",
+  "rot": "patamar",
+  "amb": [
+   [
+    "1",
+    "Galeria de exposições",
+    "B",
+    "196,4"
+   ],
+   [
+    "2",
+    "Bilheteria e foyer de espera do auditório",
+    "B",
+    "160,2"
+   ],
+   [
+    "3",
+    "Galeria de exposições",
+    "B",
+    "100,8"
+   ],
+   [
+    "4",
+    "Bilheteria/informações",
+    "B",
+    "7,3"
+   ],
+   [
+    "5",
+    "Oficinas/ateliês",
+    "C",
+    "206,6"
+   ],
+   [
+    "6",
+    "Makerspace",
+    "C",
+    "158,2"
+   ],
+   [
+    "7",
+    "Convivência coberta",
+    "D",
+    "250,7"
+   ],
+   [
+    "8",
+    "Depósito/apoio",
+    "apoio",
+    "58,7"
+   ],
+   [
+    "9",
+    "Depósito de oficinas",
+    "apoio",
+    "46,4"
+   ],
+   [
+    "10",
+    "Sanitários",
+    "apoio",
+    "43,7"
+   ]
+  ],
+  "circ": [
+   "circulação (halls, galerias, escadas e núcleos)",
+   "483,5"
+  ],
+  "total": "1.712,4",
+  "setor": "por setor: B 465 · C 365 · D 251 · circ. 483 · apoio 149"
+ },
+ {
+  "nivel": "+22,00",
+  "sub": "hall · infantil, exposições e almoxarifado",
+  "rot": "hall",
+  "amb": [
+   [
+    "1",
+    "Reserva técnica do acervo",
+    "A",
+    "165,2"
+   ],
+   [
+    "2",
+    "Espaço infantil (acervo e contação de histórias)",
+    "A",
+    "137,7"
+   ],
+   [
+    "3",
+    "Espaço infantil (atividades e leitura em família)",
+    "A",
+    "100,7"
+   ],
+   [
+    "4",
+    "Espaço de exposições",
+    "B",
+    "260,5"
+   ],
+   [
+    "5",
+    "Espaço multiuso comunitário",
+    "C",
+    "178,2"
+   ],
+   [
+    "6",
+    "Informações/guarda-volumes",
+    "D",
+    "69,9"
+   ],
+   [
+    "7",
+    "Almoxarifado",
+    "E",
+    "193,9"
+   ],
+   [
+    "8",
+    "Antecâmara/monta-cargas",
+    "E",
+    "117,6"
+   ],
+   [
+    "9",
+    "Sanitários públicos",
+    "apoio",
+    "58,7"
+   ],
+   [
+    "10",
+    "Depósito/apoio das exposições",
+    "apoio",
+    "47,2"
+   ],
+   [
+    "11",
+    "Sanitários públicos",
+    "apoio",
+    "25,7"
+   ]
+  ],
+  "circ": [
+   "circulação (halls, galerias, escadas e núcleos)",
+   "528,2"
+  ],
+  "total": "1.883,6",
+  "setor": "por setor: A 404 · B 261 · C 178 · D 70 · E 312 · circ. 528 · apoio 132"
+ },
+ {
+  "nivel": "+26,00",
+  "sub": "educação e terraços",
+  "rot": "educação e terraços",
+  "amb": [
+   [
+    "1",
+    "Sala de capacitação 1",
+    "C",
+    "70,3"
+   ],
+   [
+    "2",
+    "Sala de capacitação 2",
+    "C",
+    "70,3"
+   ],
+   [
+    "3",
+    "Sala de capacitação 3",
+    "C",
+    "70,3"
+   ],
+   [
+    "4",
+    "Sala de capacitação 4",
+    "C",
+    "70,3"
+   ],
+   [
+    "5",
+    "Processamento técnico",
+    "E",
+    "165,3"
+   ],
+   [
+    "6",
+    "Doca coberta",
+    "E",
+    "81,6"
+   ],
+   [
+    "7",
+    "Área técnica",
+    "apoio",
+    "119,1"
+   ],
+   [
+    "8",
+    "Sanitários de serviço/DML",
+    "apoio",
+    "63,8"
+   ],
+   [
+    "9",
+    "Segurança/manutenção",
+    "apoio",
+    "47,0"
+   ],
+   [
+    "10",
+    "Sanitários",
+    "apoio",
+    "41,0"
+   ]
+  ],
+  "circ": [
+   "circulação (halls, galerias, escadas e núcleos)",
+   "338,6"
+  ],
+  "total": "1.137,5",
+  "setor": "por setor: C 281 · E 247 · circ. 339 · apoio 271"
+ },
+ {
+  "nivel": "+30,00",
+  "sub": "via alta · entrada, acervo e administração",
+  "rot": "via alta",
+  "amb": [
+   [
+    "1",
+    "Acervo geral 1",
+    "A",
+    "446,4"
+   ],
+   [
+    "2",
+    "Leitura adulta",
+    "A",
+    "220,4"
+   ],
+   [
+    "3",
+    "Empréstimo, devolução e estar de novidades",
+    "A",
+    "95,2"
+   ],
+   [
+    "4",
+    "Hall de entrada/atendimento",
+    "D",
+    "172,4"
+   ],
+   [
+    "5",
+    "Administração e coordenação",
+    "E",
+    "165,5"
+   ],
+   [
+    "6",
+    "Sala de reunião",
+    "E",
+    "95,4"
+   ],
+   [
+    "7",
+    "Vestiários e sanitários de funcionários",
+    "E",
+    "81,3"
+   ],
+   [
+    "8",
+    "Copa e estar de funcionários",
+    "E",
+    "70,8"
+   ],
+   [
+    "9",
+    "Hall de funcionários/recepção",
+    "E",
+    "62,7"
+   ],
+   [
+    "10",
+    "Sanitários de entrada",
+    "apoio",
+    "11,6"
+   ]
+  ],
+  "circ": [
+   "circulação (halls, galerias, escadas e núcleos)",
+   "434,3"
+  ],
+  "total": "1.856,1",
+  "setor": "por setor: A 762 · D 172 · E 476 · circ. 434 · apoio 12"
+ },
+ {
+  "nivel": "+34,50",
+  "sub": "leitura · mediateca, juvenil e estudo",
+  "rot": "leitura",
+  "amb": [
+   [
+    "1",
+    "Acervo geral 2",
+    "A",
+    "414,8"
+   ],
+   [
+    "2",
+    "Mediateca",
+    "A",
+    "354,9"
+   ],
+   [
+    "3",
+    "Leitura silenciosa",
+    "A",
+    "333,3"
+   ],
+   [
+    "4",
+    "Espaço juvenil",
+    "A",
+    "187,6"
+   ],
+   [
+    "5",
+    "Salas de estudo",
+    "A",
+    "120,6"
+   ],
+   [
+    "6",
+    "Salas de estudo em grupo",
+    "A",
+    "90,0"
+   ],
+   [
+    "7",
+    "Leitura silenciosa (baias)",
+    "A",
+    "80,5"
+   ],
+   [
+    "8",
+    "Sanitários",
+    "apoio",
+    "25,3"
+   ],
+   [
+    "9",
+    "Depósito/apoio",
+    "apoio",
+    "14,1"
+   ],
+   [
+    "10",
+    "Sanitários (junto ao Núcleo O)",
+    "apoio",
+    "11,6"
+   ]
+  ],
+  "circ": [
+   "circulação (halls, galerias, escadas e núcleos)",
+   "293,6"
+  ],
+  "total": "1.926,1",
+  "setor": "por setor: A 1.582 · circ. 294 · apoio 51"
+ }
+]

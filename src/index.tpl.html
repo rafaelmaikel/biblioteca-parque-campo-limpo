@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Biblioteca-Parque Campo Limpo 3D</title>
+<meta name="description" content="Volume da Biblioteca-Parque Campo Limpo, tirado do modelo do Revit, com pontos que abrem plantas, cortes, detalhes e a estrutura, a axonometria explodida e os textos do projeto.">
+<!--@@OG@@-->
+<style>
+/*@@FONTES@@*/
+/*@@CSS@@*/
+</style>
+</head>
+<body>
+<div class="app" id="app" data-estado="carregando">
+
+  <main class="palco" id="palco">
+    <canvas id="tela" aria-label="Volume da Biblioteca-Parque em três dimensões. Arraste para girar."></canvas>
+    <div class="pinos" id="pinos"></div>
+
+    <header class="carimbo">
+      <p class="olho">Trabalho Final de Graduação · 2026</p>
+      <h1>Biblioteca-Parque<br> Campo Limpo</h1>
+      <p class="autor">Rafael Gomes Cardim Maikel</p>
+      <nav class="menu" id="menu" aria-label="Seções do site">
+        <button class="mi" id="mi-inicio" type="button" title="Abertura do site">Início</button>
+        <button class="mi" id="bt-projeto" type="button" aria-expanded="false" aria-controls="painel" title="Motivação, terreno, partido, estrutura e números">O projeto</button>
+        <button class="mi" id="mi-modelo" type="button" title="O volume em 3D e os 17 pontos">Modelo</button>
+        <button class="mi" id="mi-creditos" type="button" aria-expanded="false" aria-controls="painel" title="Ficha técnica, dedicatória e referências">Créditos</button>
+        <button class="bt bt-indice" id="bt-indice" type="button" aria-expanded="false" aria-controls="indice" title="Índice dos pontos do modelo e dos textos">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" /></svg>
+          <span id="bt-indice-rot">17 pontos</span>
+        </button>
+      </nav>
+      <nav class="indice" id="indice" hidden aria-label="Índice dos pontos"></nav>
+    </header>
+
+    <nav class="regua" id="regua" aria-label="Plantas por nível"></nav>
+
+    <div class="pe" id="pe">
+      <div class="legenda-estr" id="legenda-estr" hidden>
+        <span><i style="background:#2F4F7F"></i>concreto</span>
+        <span><i style="background:#BE503A"></i>aço</span>
+        <span><i style="background:#D9962B"></i>madeira laminada</span>
+        <span class="nota">lajes em transparência</span>
+      </div>
+      <div class="camadas" role="group" aria-label="O que aparece no volume">
+        <span class="c-tit" aria-hidden="true">Camadas</span>
+        <button class="chip" type="button" id="ch-estrutura" aria-pressed="false">Estrutura</button>
+        <button class="chip" type="button" id="ch-arvores" aria-pressed="true">Árvores</button>
+        <button class="chip" type="button" id="ch-entorno" aria-pressed="true">Entorno</button>
+        <button class="chip" type="button" id="ch-pontos" aria-pressed="true">Pontos</button>
+        <button class="chip" type="button" id="ch-mobiliario" aria-pressed="false">Mobiliário</button>
+        <button class="chip" type="button" id="ch-luz" aria-pressed="false">Iluminação</button>
+        <button class="chip" type="button" id="ch-paisagismo" aria-pressed="false">Paisagismo</button>
+      </div>
+      <div class="vistas" role="group" aria-label="Vistas">
+        <button class="bt bt-norte" type="button" id="bt-norte" title="Norte · voltar à vista geral" aria-label="Voltar à vista geral">
+          <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18.5"/><g id="agulha"><path class="n" d="M20 7 L24 17 H21.1 V30 H18.9 V17 H16 Z"/><text x="20" y="6.2" text-anchor="middle"></text></g></svg>
+        </button>
+        <button class="bt bt-txt" type="button" id="bt-inicio" title="Vista geral do conjunto">geral</button>
+        <button class="bt bt-txt" type="button" id="bt-topo" title="Vista de cima">topo</button>
+      </div>
+    </div>
+
+    <aside class="legenda" id="legenda" hidden aria-label="Legenda das camadas ligadas">
+      <button class="leg-cab" type="button" id="leg-cab" aria-expanded="true" aria-controls="leg-corpo">
+        <span>Legenda</span>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+      </button>
+      <div class="leg-corpo" id="leg-corpo"></div>
+    </aside>
+
+    <p class="dica-uso" id="dica-uso">Arraste para girar, role para aproximar e clique num ponto.</p>
+    <p class="aviso" id="aviso" role="status">Carregando o volume…</p>
+  </main>
+
+  <aside class="painel" id="painel" aria-label="Prancha do ponto selecionado" aria-hidden="true">
+    <header class="p-cab">
+      <div class="p-tit">
+        <p class="olho" id="p-olho">Planta</p>
+        <h2 id="p-titulo">+22,00</h2>
+        <p class="p-sub" id="p-sub"></p>
+      </div>
+      <div class="p-acoes">
+        <button class="bt bt-ico" type="button" id="p-cheio" aria-pressed="false" title="Ampliar a prancha" aria-label="Ampliar a prancha">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2H2v4M10 2h4v4M6 14H2v-4M10 14h4v-4"/></svg>
+        </button>
+        <button class="bt bt-ico" type="button" id="p-fechar" title="Fechar (Esc)" aria-label="Fechar a prancha">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg>
+        </button>
+      </div>
+    </header>
+    <div class="p-abas" id="p-abas" role="tablist"></div>
+    <div class="visor" id="visor" tabindex="0" aria-label="Prancha. Arraste para mover e role para ampliar.">
+      <img id="v-img" alt="" draggable="false">
+      <p class="v-espera" id="v-espera">Abrindo a prancha…</p>
+      <div class="v-ctl" role="group" aria-label="Zoom da prancha">
+        <button class="bt bt-ico" type="button" id="v-menos" title="Reduzir" aria-label="Reduzir"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10"/></svg></button>
+        <button class="bt bt-ico" type="button" id="v-mais" title="Ampliar" aria-label="Ampliar"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M8 3v10"/></svg></button>
+        <button class="bt bt-txt" type="button" id="v-ajusta">ajustar</button>
+      </div>
+    </div>
+    <div class="p-texto" id="p-texto"></div>
+    <footer class="p-pe">
+      <button class="bt bt-txt" type="button" id="p-ant" aria-label="Ponto anterior">‹ anterior</button>
+      <span class="p-conta" id="p-conta">1 / 17</span>
+      <button class="bt bt-txt" type="button" id="p-prox" aria-label="Próximo ponto">próximo ›</button>
+    </footer>
+  </aside>
+
+  <section class="capa" id="capa" aria-label="Abertura" aria-hidden="true"></section>
+
+</div>
+<!--@@SCRIPTS@@-->
+</body>
+</html>

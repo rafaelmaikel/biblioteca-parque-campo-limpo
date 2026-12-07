@@ -1,0 +1,13 @@
+{
+  "name": "biblioteca-parque-campo-limpo-3d",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Site 3D do TFG Biblioteca-Parque Campo Limpo (Fundação Belas Artes de São Paulo, 2026)",
+  "scripts": {
+    "build": "python3 build.py --saida docs --url https://rafaelmaikel.github.io/biblioteca-parque-campo-limpo/"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0"
+  }
+}
