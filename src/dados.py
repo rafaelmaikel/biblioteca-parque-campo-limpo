@@ -249,9 +249,8 @@ CAPA = {
 }
 
 # Créditos: ficha técnica (folha de rosto do caderno e carimbo da prancha A1), dedicatória e referências do caderno que os textos
-# do site citam. A dedicatória parte da do caderno; em 07/12/2026 o autor pediu, em três vezes, Rafael Delorenzo e o Basquete Belas
-# Artes; Paulo Izuka, Rafael Sampaio e Nara Albiero; e, por fim, a avó Maria Stella (a principal, em linha própria), Tatiana
-# Antonelli e Rodger Campos e o agradecimento aos Urbanos, da Urban Systems.
+# do site citam. A dedicatória é o texto que o autor mandou em 07/12/2026, palavra por palavra, um parágrafo por linha do que
+# ele escreveu (substitui a versão anterior, montada a partir da do caderno e dos pedidos dele).
 CREDITOS = {
     'id': 'creditos', 'tipo': 'texto', 'rot': 'Créditos', 'nome': 'Créditos', 'titulo': 'Créditos', 'sub': '', 'entorno': True,
     'folhas': [
@@ -272,10 +271,14 @@ CREDITOS = {
         {'id': 'dedicatoria', 'rot': 'Dedicatória', 'titulo': 'Dedicatória', 'sub': '',
          'vista': INICIO,
          'blocos': [
-             # a avó vem primeiro, numa linha só dela ("o principal", nas palavras do autor)
-             {'t': 'ded', 'x': 'À minha avó Maria Stella (in memoriam), por quem fiz tudo, sempre.'},
-             {'t': 'ded', 'x': 'Dedico este trabalho também ao professor Jaime Vega, pela orientação; aos meus amigos Pedro Palma, Gustavo Teodoro e Rafael Delorenzo, pela amizade e pelo apoio; ao Basquete Belas Artes; a Tatiana Antonelli e Rodger Campos, por todo o conhecimento transmitido em planejamento urbano; a Paulo Izuka, Rafael Sampaio e Nara Albiero, com quem trabalho e que foram importantes no meu caminho; e a todos que passaram pela minha formação, na vida acadêmica e na profissional.'},
-             {'t': 'ded', 'x': 'Agradeço aos Urbanos, da Urban Systems, onde trabalho hoje.'},
+             # a avó vem primeiro, um pouco mais afastada das outras linhas (estilo .t-ded:first-child + .t-ded)
+             {'t': 'ded', 'x': 'À minha avó Maria Stella por sempre acreditar em mim.'},
+             {'t': 'ded', 'x': 'Ao professor Jaime Vega, pela orientação. Aos meus amigos Pedro Palma, Gustavo Teodoro e Rafael Delorenzo, pela amizade e pelo apoio.'},
+             {'t': 'ded', 'x': 'Ao Basquete Belas Artes, por fazer parte da minha história.'},
+             {'t': 'ded', 'x': 'A Tatiana Antonelli e Rodger Campos, por tudo o que me ensinaram sobre planejamento urbano.'},
+             {'t': 'ded', 'x': 'A Paulo Izuka, Rafael Sampaio e Nara Albiero, por tudo o que aprendi com vocês.'},
+             {'t': 'ded', 'x': 'Agradeço também aos Urbanos, meus colegas da Urban Systems.'},
+             {'t': 'ded', 'x': 'Por fim, a todos que fizeram parte da minha formação acadêmica, profissional e pessoal.'},
          ]},
         {'id': 'referencias', 'rot': 'Referências', 'titulo': 'Referências', 'sub': 'as que os textos deste site citam, como estão no caderno',
          'vista': INICIO,

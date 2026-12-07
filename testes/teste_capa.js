@@ -30,8 +30,16 @@ const { chromium } = require('playwright');
   await p.screenshot({ path: pre + '_3.png' });
   await toca('#p-prox'); await p.waitForTimeout(900);
   e = await est(); confere(e.hash === '#creditos-dedicatoria' && e.titulo === 'Dedicatória', 'dedicatória: ' + JSON.stringify(e));
-  const ded = await p.evaluate(() => [...document.querySelectorAll('.t-ded')].map(x => x.textContent).join(' '));
-  confere(/Rafael Delorenzo/.test(ded) && /Basquete Belas Artes/.test(ded) && /Pedro Palma/.test(ded) && /Paulo Izuka, Rafael Sampaio e Nara Albiero/.test(ded) && /^À minha avó Maria Stella \(in memoriam\)/.test(ded) && /Tatiana Antonelli e Rodger Campos/.test(ded) && /Urbanos, da Urban Systems/.test(ded), 'texto da dedicatória');
+  // o texto que o autor mandou em 07/12/2026, um parágrafo por linha, palavra por palavra
+  const DED = ['À minha avó Maria Stella por sempre acreditar em mim.',
+    'Ao professor Jaime Vega, pela orientação. Aos meus amigos Pedro Palma, Gustavo Teodoro e Rafael Delorenzo, pela amizade e pelo apoio.',
+    'Ao Basquete Belas Artes, por fazer parte da minha história.',
+    'A Tatiana Antonelli e Rodger Campos, por tudo o que me ensinaram sobre planejamento urbano.',
+    'A Paulo Izuka, Rafael Sampaio e Nara Albiero, por tudo o que aprendi com vocês.',
+    'Agradeço também aos Urbanos, meus colegas da Urban Systems.',
+    'Por fim, a todos que fizeram parte da minha formação acadêmica, profissional e pessoal.'];
+  const ded = await p.evaluate(() => [...document.querySelectorAll('.t-ded')].map(x => x.textContent));
+  confere(JSON.stringify(ded) === JSON.stringify(DED), 'texto da dedicatória: ' + JSON.stringify(ded));
   await p.screenshot({ path: pre + '_4.png' });
   await toca('#p-prox'); await p.waitForTimeout(900);
   e = await est(); confere(e.hash === '#creditos-referencias' && (await p.evaluate(() => document.querySelectorAll('.t-refs li').length)) === 6, 'referências');

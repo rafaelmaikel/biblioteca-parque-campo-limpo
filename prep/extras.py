@@ -87,6 +87,112 @@ def veg_no_sitio(r):
     return not ('tfg-coberturas|' in sl or 'cobertura verde extensiva' in sl or 'pat_forracao' in sl or 'jardim do pátio' in sl)
 
 
+# ---------------- plantio coberto por outra peça logo acima ----------------
+# A camada de plantio é desenhada com deslocamento de profundidade negativo (polygonOffset), para ganhar das faces do terreno e
+# das lajes que ficam rente a ela. Onde uma passarela, um piso, um degrau ou um muro passa poucos centímetros acima da mancha,
+# esse deslocamento faz a cor do plantio vazar por cima da peça (no jardim de chuva da esquina sul, a passarela do caminho fica
+# de 4 a 39 cm acima do jardim). Nesses trechos a cor sai e fica a peça de cima, como no modelo. Só contam peças do volume,
+# que estão sempre na cena (o mobiliário e as árvores são camadas que se ligam e desligam).
+BANDA = (-0.01, 0.80)      # a peça de cima está de 1 cm abaixo a 80 cm acima da face de cima da mancha
+NAO_COBRE = (None, 'arvores', 'entorno', 'entorno_t', 'terreno')
+
+
+def faces_cima(V, T, nz=0.3):
+    P = V[T]
+    n = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); a = np.linalg.norm(n, axis=1)
+    return P[(a > 1e-9) & (n[:, 2] / np.maximum(a, 1e-12) > nz)]
+
+
+def z_plano(t, x, y):
+    """cota do plano do triângulo t (3 x 3) no ponto (x, y) da planta"""
+    a, b, c = t; v0 = b - a; v1 = c - a; d = v0[0] * v1[1] - v1[0] * v0[1]
+    u = ((x - a[0]) * v1[1] - v1[0] * (y - a[1])) / d; w = (v0[0] * (y - a[1]) - (x - a[0]) * v0[1]) / d
+    return a[2] + u * v0[2] + w * v1[2]
+
+
+def caixa(P):
+    Q = P.reshape(-1, 3); return np.concatenate([Q.min(axis=0), Q.max(axis=0)])
+
+
+def cruza(b, B):
+    """caixas em planta que se cruzam e cotas compatíveis com a BANDA (b: peça de cima, B: mancha)"""
+    return b[3] > B[0] and b[0] < B[3] and b[4] > B[1] and b[1] < B[4] and b[5] >= B[2] + BANDA[0] and b[2] <= B[5] + BANDA[1]
+
+
+def pegada_coberta(V, T, cobs):
+    """planta das faces de cima das peças (cobs: [(id, faces de cima)]) que passam logo acima das faces de cima da mancha"""
+    from shapely.geometry import Polygon
+    from shapely.ops import unary_union
+    from shapely import STRtree
+    Pv = faces_cima(V, T)
+    pv = [Polygon(t[:, :2]) for t in Pv]; ok = [i for i, p in enumerate(pv) if p.area > 1e-6]
+    if not ok:
+        return None, {}
+    Pv = Pv[ok]; pv = [pv[i] for i in ok]; arv = STRtree(pv); B = caixa(Pv)
+    cob = []; quem = collections.Counter()
+    for eid, Pc in cobs:
+        for t in Pc:
+            if not cruza(caixa(t), B):
+                continue
+            pt = Polygon(t[:, :2])
+            if pt.area < 1e-6:
+                continue
+            for i in arv.query(pt):
+                it = pt.intersection(pv[i])
+                if it.area < 1e-4:
+                    continue
+                q = it.representative_point(); dz = z_plano(t, q.x, q.y) - z_plano(Pv[i], q.x, q.y)
+                if BANDA[0] <= dz <= BANDA[1]:
+                    cob.append(pt); quem[eid] += 1; break
+    if not cob:
+        return None, {}
+    return unary_union(cob).buffer(0.01, join_style=2), quem
+
+
+def recorta(V, T, F):
+    """tira da mancha o que fica sob F (planta). Os pedaços que sobram de cada triângulo cortado são triangulados de novo
+    e ficam no plano do triângulo original, com a mesma orientação"""
+    from shapely.geometry import Polygon, Point
+    from shapely.prepared import prep
+    from shapely import constrained_delaunay_triangles
+    Fp = prep(F); out = []
+    for t in V[T]:
+        pl = t[:, :2]
+        a2 = (pl[1, 0] - pl[0, 0]) * (pl[2, 1] - pl[0, 1]) - (pl[2, 0] - pl[0, 0]) * (pl[1, 1] - pl[0, 1])
+        if abs(a2) < 2e-6:                                   # face em pé: sai se o meio dela estiver sob a peça de cima
+            if not Fp.contains(Point(pl.mean(axis=0))):
+                out.append(t)
+            continue
+        pt = Polygon(pl)
+        if not Fp.intersects(pt):
+            out.append(t); continue
+        if Fp.contains(pt):
+            continue
+        d = pt.difference(F)
+        for pg in ([d] if d.geom_type == 'Polygon' else [g for g in getattr(d, 'geoms', []) if g.geom_type == 'Polygon']):
+            if pg.area < 1e-7:
+                continue
+            for tri in constrained_delaunay_triangles(pg).geoms:
+                q = np.array(tri.exterior.coords)[:3]
+                s = (q[1, 0] - q[0, 0]) * (q[2, 1] - q[0, 1]) - (q[2, 0] - q[0, 0]) * (q[1, 1] - q[0, 1])
+                if abs(s) < 1e-10:
+                    continue
+                if (s > 0) != (a2 > 0):
+                    q = q[::-1]
+                out.append(np.column_stack([q, [z_plano(t, x, y) for x, y in q]]))
+    if not out:
+        return None, None
+    P = np.array(out).reshape(-1, 3)
+    return util.soldar(P, np.arange(len(P)).reshape(-1, 3))
+
+
+def rotulo_visivel(V, T):
+    """ponto do rótulo numa mancha recortada: o centro do triângulo de cima mais perto do centro da parte que se vê"""
+    a, c, zt = topo(V, T)
+    P = faces_cima(V, T); cen = P.mean(axis=1); k = int(np.argmin(np.linalg.norm(cen[:, :2] - c[:2], axis=1)))
+    return [round(float(cen[k][0]), 2), round(float(cen[k][1]), 2), round(float(P[k][:, 2].max()), 2)]
+
+
 def ler_bin(caminho):
     f = open(caminho, 'rb'); assert f.read(8) == b'TFGGEO01'
     out = {}
@@ -147,35 +253,72 @@ def main():
         grupos[g].soma_cor(V, T, fech, USO_COR[u])
         rel[(g, u)] += 1
 
+    # ---- plantio: as peças do volume que passam logo acima das manchas (passarelas, pisos, degraus, muros)
+    idx78 = json.load(open(F78 + 'topo_atual_f78_indice.json', encoding='utf-8'))
+    T78 = ler_bin(F78 + 'topo_atual_f78.bin')
+    sub78 = [(r, setor_sub(r[3] or '')) for r in idx78 if r[1] == 'terreno_sub' and setor_sub(r[3] or '')]
+    caixas = [caixa(G[r[0]][0]) for r, _ in vegs] + [caixa(T78[r[0]][0]) for r, _ in sub78]
+    vid = {r[0] for r, _ in vegs}
+    ccob = [r for r in geo.IDX if r[6] and r[0] not in vid and tab[r[0]] not in NAO_COBRE and any(cruza(r[6], B) for B in caixas)]
+    Gc = geo.ler(lambda e: e in {r[0] for r in ccob})
+    cobs = []
+    for r in ccob:
+        Pc = faces_cima(*util.soldar(*Gc[r[0]]))
+        if len(Pc):
+            cobs.append((r[0], Pc))
+    nome_cob = {r[0]: (r[4] or r[3] or '') for r in ccob}
+    cobertos = []
+
+    def descobre(V, T, fech, rotulo):
+        """a mancha sem os trechos cobertos (e se foi recortada)"""
+        B = caixa(V)
+        perto = [c for c in cobs if cruza(caixa(c[1]), B)]
+        if not perto:
+            return V, T, fech, None
+        F, quem = pegada_coberta(V, T, perto)
+        if F is None:
+            return V, T, fech, None
+        a0 = topo(V, T)[0]
+        V2, T2 = recorta(V, T, F)
+        a1 = topo(V2, T2)[0] if V2 is not None else 0.0
+        cobertos.append((rotulo, round(a0 - a1, 1), [nome_cob[k].split('|')[-1].strip()[:60] for k, _ in quem.most_common(3)]))
+        return V2, T2, False, F
+
+    def sob(F, p):
+        """o rótulo caiu num trecho coberto"""
+        from shapely.geometry import Point
+        return F is not None and F.contains(Point(p[0], p[1]))
+
     # ---- plantio: elementos do modelo
     areas = collections.Counter(); rot_set = []
     for r, s in vegs:
         V, T = util.soldar(*G[r[0]])
         T, fech = X.fechada_e_orientada(V, T)
         g = 'veg_s' if veg_no_sitio(r) else 'veg'
-        grupos[g].soma_cor(V, T, fech, SET_COR[s])
-        a, c, zt = topo(V, T)
+        a, c, zt = topo(V, T)                 # a área do grupo é a do modelo, com o trecho coberto
         areas[s] += a
+        V, T, fech, F = descobre(V, T, fech, '%s %d %s' % (s, r[0], (r[4] or r[3] or '').split('|')[-1].strip()[:50]))
+        if V is None:
+            continue
+        grupos[g].soma_cor(V, T, fech, SET_COR[s])
         if a > 1.5:
-            rot_set.append({'s': s, 'p': [round(float(c[0]), 2), round(float(c[1]), 2), round(zt, 2)], 'a': round(a, 1), 'sitio': g == 'veg_s'})
+            p = [round(float(c[0]), 2), round(float(c[1]), 2), round(zt, 2)]
+            rot_set.append({'s': s, 'p': rotulo_visivel(V, T) if sob(F, p) else p, 'a': round(a, 1), 'sitio': g == 'veg_s'})
         rel[(g, s)] += 1
     # ---- plantio: subdivisões do terreno (bosques, prados e canteiros no solo)
-    idx78 = json.load(open(F78 + 'topo_atual_f78_indice.json', encoding='utf-8'))
-    T78 = ler_bin(F78 + 'topo_atual_f78.bin')
-    for r in idx78:
-        if r[1] != 'terreno_sub':
-            continue
-        s = setor_sub(r[3] or '')
-        if not s:
-            continue
+    for r, s in sub78:
         V, T = util.soldar(*T78[r[0]])
         T, fech = X.fechada_e_orientada(V, T)
-        grupos['veg_s'].soma_cor(V, T, fech, SET_COR[s])
         a, c, zt = topo(V, T)
         areas[s] += a
         # manchas grandes e alongadas: um rótulo perto do centro, na cota do terreno nesse ponto
         P = V[T]; cen = P.mean(axis=1); k = int(np.argmin(np.linalg.norm(cen[:, :2] - c[:2], axis=1)))
-        rot_set.append({'s': s, 'p': [round(float(cen[k][0]), 2), round(float(cen[k][1]), 2), round(float(P[k][:, 2].max()), 2)], 'a': round(a, 1), 'sitio': True})
+        p = [round(float(cen[k][0]), 2), round(float(cen[k][1]), 2), round(float(P[k][:, 2].max()), 2)]
+        V, T, fech, F = descobre(V, T, fech, '%s %d %s (subdivisão)' % (s, r[0], (r[3] or '')[-40:]))
+        if V is None:
+            continue
+        grupos['veg_s'].soma_cor(V, T, fech, SET_COR[s])
+        rot_set.append({'s': s, 'p': rotulo_visivel(V, T) if sob(F, p) else p, 'a': round(a, 1), 'sitio': True})
         rel[('veg_s', s + ' (subdivisão)')] += 1
 
     # ---- árvores: código da espécie em cada uma; as dos canteiros elevados (pitangueiras, A12) saem das copas, uma a uma
@@ -270,6 +413,9 @@ def main():
     print('árvores por código:', dict(sorted(cont.items())), '| total', len(arv))
     print('áreas em planta por grupo (m²):', {k: round(v) for k, v in sorted(areas.items())}, '| rótulos de plantio:', len(rot_set))
     print('luminárias:', luz['cont'])
+    print('plantio sob peças do volume (a cor sai nesses trechos): %.1f m²' % sum(c[1] for c in cobertos))
+    for c in cobertos:
+        print('   %-70s %6.1f m²  sob %s' % c)
     for k, v in sorted(rel.items(), key=str):
         print('  ', k, v)
 

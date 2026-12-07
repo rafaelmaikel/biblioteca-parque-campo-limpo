@@ -10,7 +10,7 @@ O site está em [https://rafaelmaikel.github.io/biblioteca-parque-campo-limpo/](
 
 ## Como o site foi feito
 
-1. O modelo `TFG_Modelo_ALT07_Rampa_Entrada_v08_banca.rvt` (Revit 2027, gravado em 23/11/2026) foi lido sem alteração por duas rotinas do Dynamo: a sonda F80, com a geometria de cada elemento, e a F78, com o terreno.
+1. O modelo `TFG_Modelo_ALT07_Rampa_Entrada_v08_banca.rvt` (Revit 2027, gravado em 23/11/2026) foi lido sem alteração por duas rotinas do Dynamo: a sonda F80, com a geometria de cada elemento, e a F78, com o terreno e as suas subdivisões: o asfalto das ruas do entorno e as manchas de plantio.
 2. Os scripts de `prep/` classificam os elementos, tiram as linhas de emenda entre componentes, cortam o edifício em faixas por nível para a explodida e montam as camadas opcionais. O resultado são os binários comprimidos de `build/`.
 3. `build.py` junta o código de `src/`, os dados, as pranchas e as fontes e grava o site em `docs/`. Grava também, em `dist/offline/`, uma cópia que abre sem internet, num arquivo só.
 
@@ -38,7 +38,7 @@ npm install
 python3 build.py --saida docs --url https://rafaelmaikel.github.io/biblioteca-parque-campo-limpo/
 ```
 
-Os scripts de `prep/` usam também numpy, scipy, pillow, pymupdf, fonttools, brotli, trimesh, shapely e segno.
+Os scripts de `prep/` usam também numpy, scipy, pillow, pymupdf, fonttools, brotli, trimesh, shapely (2.1 ou mais nova) e segno.
 
 Para testar, sirva a pasta `docs` e rode um dos roteiros a partir da pasta do projeto (eles usam o Playwright):
 

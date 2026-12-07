@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Volume para a web a partir da geometria do Revit (sonda F80, modelo gravado em 23/11/2026 01:49).
+"""Volume para a web a partir da geometria do Revit (sonda F80, modelo gravado em 23/11/2026 01:49; as ruas do entorno vêm da sonda F78).
 Sai um binário com grupos de malha (vértices, triângulos fechados/abertos, arestas de feição),
 as curvas de nível do terreno e um manifesto. Nada é presumido: tudo vem dos elementos do modelo;
 as peças de vidro U viram panos (união das peças no plano da fachada); das portas ficam marcos, folhas e vidros
@@ -13,6 +13,10 @@ import geo, util, emendas, classifica as K
 
 CX, CY = 100.0, 150.0          # origem da cena no plano (x, y) do modelo
 BASE_TERRENO = 7.0             # cota da base dos sólidos de terreno no site
+# ruas do entorno: a subdivisão "Rua - Asfalto" (3343500) do sólido topográfico do entorno (3340728), na sonda F78 do terreno.
+# No modelo ela tem 30 cm de espessura e fica 15 cm acima da face de cima do terreno do entorno; não toca o lote.
+F78 = os.path.join(RAIZ, 'dados_de_entrada', 'topo_atual_f78.bin')
+RUA = 3343500
 # emendas entre componentes (prep/emendas.py): sólidos que contam na união e a cor com que aparecem no volume
 CLASSES = {'lajes': 'W', 'paredes': 'W', 'escadas': 'W', 'estr_c': 'W', 'estr_a': 'W', 'estr_m': 'W',
            'cobertura': 'C', 'metal': 'M', 'paisagem': 'P', 'terracota': 'T'}
@@ -233,8 +237,40 @@ def monta_grupos():
     return grupos, G, rel
 
 
+def ler_f78(eid):
+    """(V, T) de um elemento da sonda F78 (mesmo formato TFGGEO01 da F80)"""
+    import struct as st
+    f = open(F78, 'rb'); assert f.read(8) == b'TFGGEO01'
+    while True:
+        h = f.read(12)
+        if len(h) < 12:
+            raise KeyError(eid)
+        ln, nv, nt = st.unpack('<III', h)
+        nome = int(f.read(ln).decode())
+        if nome != eid:
+            f.seek(nv * 12 + nt * 12, 1); continue
+        V = np.frombuffer(f.read(nv * 12), dtype='<f4').reshape(-1, 3).astype(np.float64)
+        T = np.frombuffer(f.read(nt * 12), dtype='<u4').reshape(-1, 3).astype(np.int64)
+        return V, T
+
+
+def com_rua(grupos, rel):
+    """põe o grupo 'rua' logo depois do terreno do entorno"""
+    V, T = util.soldar(*ler_f78(RUA))
+    T, fech = fechada_e_orientada(V, T)
+    g = Grupo('rua'); g.soma(V, T, np.zeros((0, 2), dtype=np.int64), fech)
+    rel[('rua', 'fechada' if fech else 'aberta')] += 1
+    novo = collections.OrderedDict()
+    for nome, gr in grupos.items():
+        novo[nome] = gr
+        if nome == 'entorno_t':
+            novo['rua'] = g
+    return novo
+
+
 def main():
     grupos, G, rel = monta_grupos()
+    grupos = com_rua(grupos, rel)
     # curvas de nível do terreno do lote
     Vt, Tt = G[3247069]
     S, cz = curvas_de_nivel(Vt, Tt, 1.0)

@@ -54,7 +54,7 @@
 
   /* ---------------- cores ---------------- */
   var COR = {
-    terreno: 0xE4DED4, entorno_t: 0xE7E2D9, entorno: 0xD9D4CB, paisagem: 0xF0EDE7, branco: 0xFBFAF8, cobertura: 0xF3F1EC, metal: 0xEFEDE8,
+    terreno: 0xE4DED4, entorno_t: 0xE7E2D9, rua: 0xCCCBC7, entorno: 0xD9D4CB, paisagem: 0xF0EDE7, branco: 0xFBFAF8, cobertura: 0xF3F1EC, metal: 0xEFEDE8,
     vidro: 0xB7D0DD, arvores: 0xCFD8C4, aresta: 0x7F7B73, aresta_media: 0xA7A298, aresta_fraca: 0xCBC5BA, aresta_vidro: 0x86A6B8,
     curva: 0xD0C9BD, curva_mestra: 0xB9B1A3, concreto: 0x2F4F7F, aco: 0xBE503A, madeira: 0xD9962B, poche: 0x2A2C30, terra: 0xBDB2A1,
     azul: 0x2F4F7F, terracota: 0xBE503A, aresta_terracota: 0x8E3B2A, entorno_corte: 0xCFC9BF, guarda: 0xA3A19B, tela: 0xB9B6AF,
@@ -66,6 +66,7 @@
   var CFG = {
     terreno:   { cor: 'terreno',   ar: 'aresta_fraca', sombra: [0, 1], tampa: 'terra',   sitio: 1, oclui: 1 },
     entorno_t: { cor: 'entorno_t', ar: null,           sombra: [0, 1], tampa: 'terra',   sitio: 1, camada: 'entorno' },
+    rua:       { cor: 'rua',       ar: null,           sombra: [0, 1], tampa: 'terra',   sitio: 1, camada: 'entorno' },     // o asfalto das ruas do entorno, 15 cm acima do terreno, como no modelo
     entorno:   { cor: 'entorno',   ar: 'aresta_fraca', sombra: [1, 1], tampa: 'entorno', sitio: 1, camada: 'entorno' },
     paisagem:  { cor: 'paisagem',  ar: 'aresta_media', sombra: [1, 1], tampa: 'sitio',   sitio: 1, oclui: 1 },
     lajes:     { cor: 'branco',    ar: 'aresta',       sombra: [1, 1], tampa: 'solido', oclui: 1, estr: 'fantasma', po: 1.25 },
@@ -373,7 +374,7 @@
   // páginas da explodida do caderno. Ao sair do ponto, tudo volta. XP.e vai de 0 (inteiro) a 1 (explodido).
   var XP = { estado: 'nada', fila: [], e: 0, alvo: 0, t: 0, raiz: null, faixas: [], nf: 0, arv: null, rots: [], extras: [], mob: false, AFAST: 14, DUR: 2700 };
   var PREDIO = ['lajes', 'paredes', 'escadas', 'cobertura', 'metal', 'terracota', 'guardas', 'tela', 'vidro', 'estr_c', 'estr_a', 'estr_m', 'mob', 'veg'];
-  var SITIO_XP = ['terreno', 'entorno_t', 'entorno', 'paisagem', 'guardas_s', 'mob_s', 'veg_s'];
+  var SITIO_XP = ['terreno', 'entorno_t', 'rua', 'entorno', 'paisagem', 'guardas_s', 'mob_s', 'veg_s'];
   function suaveXP(x) { x = Math.max(0, Math.min(1, x)); return x * x * x * (x * (x * 6 - 15) + 10); }
   function montaExplodida(buf) {
     var dv = new DataView(buf), n = dv.getUint32(8, true);
