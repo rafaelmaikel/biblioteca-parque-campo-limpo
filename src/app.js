@@ -17,7 +17,7 @@
   PONTOS.forEach(function (p, i) { p.i = i; POR_ID[p.id] = p; });
   // aba "O projeto": os textos do caderno. Abre no mesmo painel das pranchas, mas não é um ponto: não tem marca no volume
   // nem entra na contagem. O endereço é #projeto (primeiro texto) ou #projeto-terreno, #projeto-partido…
-  var TXT = D.projeto || null, CRD = D.creditos || null, TXTS = [TXT, CRD].filter(Boolean);     // textos do projeto e créditos
+  var TXT = D.projeto || null, REF = D.estudos || null, CRD = D.creditos || null, TXTS = [TXT, REF, CRD].filter(Boolean);     // textos do projeto, referências e créditos
   TXTS.forEach(function (d) { d.i = -1; POR_ID[d.id] = d; });
   function achaTexto(id) {
     if (!id) return null;
@@ -31,7 +31,7 @@
   function existe(id) { return !!POR_ID[id] || !!achaTexto(id); }
   function idAtivo() { var p = S.ativo; if (!p) return null; return p.tipo === 'texto' && S.folha ? p.id + '-' + p.folhas[S.folha].id : p.id; }
 
-  var S = { ativo: null, folha: 0, estrUsuario: false, camadas: { arvores: true, entorno: true, pontos: true, mobiliario: false, luz: false, paisagismo: false }, corte: null, planoAtivo: false, sitioAtivo: false, pronto: false, sem3d: false, desloc: { x: 0, y: 0 } };
+  var S = { ativo: null, folha: 0, estrUsuario: false, camadas: { arvores: true, entorno: true, pontos: true, mobiliario: false, luz: false, paisagismo: false, conforto: false }, corte: null, planoAtivo: false, sitioAtivo: false, pronto: false, sem3d: false, desloc: { x: 0, y: 0 } };
   var sujo = true, anims = [];
 
   /* ---------------- animações ---------------- */
@@ -299,6 +299,8 @@
     if ($('#legenda-estr').hidden === est) { $('#legenda-estr').hidden = !est; montaRegua(); marcaAtivo(); }
     Z.sujas = true;
     $('#ch-estrutura').setAttribute('aria-pressed', est ? 'true' : 'false');
+    var cf = confortoVis(); if (cf) montaConforto(); if (CF.g) CF.g.visible = cf;
+    $('#ch-conforto').setAttribute('aria-pressed', cf ? 'true' : 'false');
     sincLuz(); atualizaLegenda();
     if (XP.e > 0) aplicaExplodida();
     renderer.shadowMap.needsUpdate = true; sujo = true; agendaOclusao();
@@ -604,6 +606,7 @@
     NOITE = k;
     hemi.intensity = lerp(1.5, .7, k); hemi.color.copy(_dia.cH).lerp(_noi.cH, k); hemi.groundColor.copy(_dia.gH).lerp(_noi.gH, k);
     sol.intensity = lerp(2.6, .5, k); sol.color.copy(_dia.cS).lerp(_noi.cS, k);
+    if (S.sol) { var ps = posSol(SOL.dia, SOL.hora); sol.intensity *= ps.alt > 0 ? Math.min(1, .35 + ps.alt / rad(25)) : 0; }      // no estudo solar, a hora escolhida manda
     sol.shadow.intensity = lerp(1, 0, k);       // ao anoitecer a sombra do sol some: sem sol, copas e volumes não projetam manchas no piso
     var v = grupos.vidro; if (v) { v.mats.volume.emissive.copy(_noi.vid); v.mats.volume.emissiveIntensity = .95 * k; v.mats.volume.opacity = lerp(.40, .72, k); }
     if (grupos.entorno) grupos.entorno.mats.volume.emissiveIntensity = lerp(.32, .05, k);
@@ -683,6 +686,10 @@
       '</ul><p class="nota">Pré-dimensionamento, sem cálculo luminotécnico. O +15,00 ainda não tem luminárias no modelo.</p></section>';
     h += '<section id="leg-pais" hidden><h3>Quadro de árvores</h3><ul class="leg-arv">' + C.especies.map(function (e) { return '<li><b>' + e[0] + '</b><span>' + e[1] + ' <em>' + e[2] + '</em></span><b class="q">' + e[3] + '</b></li>'; }).join('') +
       '</ul><h3>Grupos de plantio</h3><ul class="leg-grp">' + C.grupos.map(function (g) { return '<li><i style="background:' + g[2] + '"></i><b>' + g[0] + '</b><span>' + g[1] + '</span></li>'; }).join('') + '</ul></section>';
+    h += '<section id="leg-conf" hidden><h3>Conforto ambiental</h3><ul class="leg-conf">' +
+      [['#C8432B', 'ar quente', 'sobe pelo pátio e sai pelo lanternim'], ['#E8A92A', 'luz natural', 'entra pelo lanternim e pelo pátio-jardim'], ['#3D7FB8', 'água da chuva', 'das coberturas para o jardim e o reservatório'], ['#3E9C7E', 'ventilação cruzada', 'atravessa a barra de sul a norte']]
+        .map(function (c) { return '<li><i style="background:' + c[0] + '"></i><b>' + c[1] + '</b><span>' + c[2] + '</span></li>'; }).join('') +
+      '</ul><p class="nota">Esquema dos fluxos do caderno, desenhado sobre o modelo. Não é simulação.</p></section>';
     $('#leg-corpo').innerHTML = h;
     $('#leg-cab').addEventListener('click', function () { S.legPref = !$('#legenda').classList.contains('fechada'); ajustaLegenda(); sujaZonas(); });
     ajustaLegenda();
@@ -693,10 +700,10 @@
     $('#legenda').classList.toggle('fechada', fech); $('#leg-cab').setAttribute('aria-expanded', fech ? 'false' : 'true');
   }
   function atualizaLegenda() {
-    var est = modoEstrutura(), xp = XP.alvo === 1, m = xp || (S.camadas.mobiliario && !est), l = S.camadas.luz && !xp, p = S.camadas.paisagismo && !est && !xp, cx = $('#legenda');      // na explodida o mobiliário está sempre à vista
+    var est = modoEstrutura(), xp = XP.alvo === 1, m = xp || (S.camadas.mobiliario && !est), l = S.camadas.luz && !xp, p = S.camadas.paisagismo && !est && !xp, cf = confortoVis(), cx = $('#legenda');      // na explodida o mobiliário está sempre à vista
     if (!$('#leg-mob')) return;
-    $('#leg-mob').hidden = !m; $('#leg-luz').hidden = !l; $('#leg-pais').hidden = !p;
-    var some = !(m || l || p); if (cx.hidden !== some) { cx.hidden = some; Z.sujas = true; }
+    $('#leg-mob').hidden = !m; $('#leg-luz').hidden = !l; $('#leg-pais').hidden = !p; $('#leg-conf').hidden = !cf;
+    var some = !(m || l || p || cf); if (cx.hidden !== some) { cx.hidden = some; Z.sujas = true; }
     ajustaLegenda();
   }
 
@@ -940,6 +947,7 @@
     requestAnimationFrame(laco);
     if (S.sem3d) return;
     passoAnims(t); passoExplodida(t);
+    if (CF.g && CF.g.visible && !mq.calmo.matches) { passoConforto(t); sujo = true; }
     if (!tem('cam')) controls.update();
     if (sujo) { sujo = false; desenha(); }
   }
@@ -990,10 +998,11 @@
   }
   function montaIndice() {
     var nomes = { planta: 'Plantas', corte: 'Cortes', detalhe: 'Detalhes', estrutura: 'Estrutura', explodida: 'Conjunto' }, h = '', ult = '';
-    if (TXT) {
-      h += '<h3>' + TXT.rot + '</h3>';
-      TXT.folhas.forEach(function (f, k) { h += '<button type="button" data-id="' + TXT.id + (k ? '-' + f.id : '') + '" data-tipo="texto"><b>' + (k + 1) + '</b><span>' + f.titulo + '</span></button>'; });
-    }
+    [TXT, REF].forEach(function (d) {
+      if (!d) return;
+      h += '<h3>' + d.rot + '</h3>';
+      d.folhas.forEach(function (f, k) { h += '<button type="button" data-id="' + d.id + (k ? '-' + f.id : '') + '" data-tipo="texto"><b>' + (k + 1) + '</b><span>' + f.titulo + '</span></button>'; });
+    });
     PONTOS.forEach(function (p) {
       if (p.tipo !== ult) { h += '<h3>' + nomes[p.tipo] + '</h3>'; ult = p.tipo; }
       h += '<button type="button" data-id="' + p.id + '" data-tipo="' + p.tipo + '"><b>' + (p.tipo === 'explodida' ? 'AX' : p.rot) + '</b><span>' + (p.tipo === 'planta' ? p.nome : p.nome) + '</span></button>';
@@ -1091,9 +1100,92 @@
         h += '<dl class="t-num">' + b.itens.map(function (q) { return '<div><dt>' + esc(q[0]) + '</dt><dd>' + esc(q[1]) + '</dd></div>'; }).join('') + '</dl>';
       } else if (b.t === 'ir') {
         h += '<div class="t-ir">' + b.itens.map(function (q) { return '<button type="button" class="bt bt-txt" data-ir="' + esc(q[0]) + '">' + esc(q[1]) + '</button>'; }).join('') + '</div>';
+      } else if (b.t === 'cit') {
+        h += '<blockquote class="t-cit"><p>' + esc(b.x) + '</p><cite>' + esc(b.fonte) + '</cite></blockquote>';
+      } else if (b.t === 'tabela') {
+        h += '<div class="t-tab"><table><thead><tr>' + b.cab.map(function (c) { return '<th scope="col">' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+          b.linhas.map(function (l) { return '<tr>' + l.map(function (c, k) { return k ? '<td>' + esc(c) + '</td>' : '<th scope="row">' + esc(c) + '</th>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+      } else if (b.t === 'escala') {
+        h += '<div class="t-escala">' + b.grupos.map(function (g) {
+          var mx = Math.max.apply(null, g.itens.map(function (q) { return q[1]; }));
+          return '<div class="e-g"><h4>' + esc(g.tit) + '</h4>' + g.itens.map(function (q, k) {
+            return '<div class="e-l' + (k ? '' : ' e-cl') + '"><span>' + esc(q[0]) + '</span><i style="width:' + (q[1] / mx * 100).toFixed(1) + '%"></i><b>' + fmt(q[1]) + ' ' + esc(g.un) + '</b></div>';
+          }).join('') + '</div>';
+        }).join('') + (b.nota ? '<p class="t-nota">' + esc(b.nota) + '</p>' : '') + '</div>';
+      } else if (b.t === 'figura') {
+        h += '<figure class="t-fig"><button type="button" class="t-amplia" data-caixa="' + esc(b.img) + '" data-leg="' + esc(b.leg) + '" data-alt="' + esc(b.alt) + '" aria-label="Ampliar a imagem">' + figura(b.img, b.alt) + '</button><figcaption>' + esc(b.leg) + '</figcaption></figure>';
+      } else if (b.t === 'lista') {
+        h += '<ol class="t-lista">' + b.itens.map(function (q) { return '<li><b>' + esc(q[0]) + ':</b> ' + esc(q[1]) + '</li>'; }).join('') + '</ol>';
+      } else if (b.t === 'fotos') {
+        h += '<div class="t-fotos">' + b.itens.map(function (q) { return '<figure>' + figura(q.img, q.alt) + '<figcaption>' + esc(q.leg) + '</figcaption></figure>'; }).join('') + '</div>';
+      } else if (b.t === 'galeria') {
+        h += '<div class="t-galeria">' + b.itens.map(function (q, k) {
+          return '<figure><button type="button" class="t-amplia" data-gal="' + k + '" aria-label="Ampliar: ' + esc(q.tit) + '">' + figura(q.img, q.alt) + '</button><figcaption><b>' + esc(q.tit) + '</b>' + esc(q.leg) + '</figcaption></figure>';
+        }).join('') + '</div>';
+      } else if (b.t === 'sobrepor') {
+        h += '<figure class="t-sobre"><div class="s-img">' + figura(b.a, b.alt) + '<span class="s-b">' + figura(b.b, '') + '</span></div>' +
+          '<label class="s-ctl"><span>' + esc(b.ta) + '</span><input type="range" min="0" max="100" value="50" aria-label="Passar do mapa de ' + esc(b.ta.toLowerCase()) + ' ao de ' + esc(b.tb.toLowerCase()) + '"><span>' + esc(b.tb) + '</span></label>' +
+          '<figcaption>' + esc(b.x) + '</figcaption></figure>';
+      } else if (b.t === 'areas') {
+        h += htmlAreas();
+      } else if (b.t === 'programa') {
+        h += htmlPrograma();
+      } else if (b.t === 'percurso') {
+        h += '<div class="t-perc"><button type="button" class="bt capa-ir" data-perc="0">' + esc(b.tit) + ' <span aria-hidden="true">→</span></button><ol>' +
+          b.passos.map(function (q, k) { return '<li><button type="button" data-perc="' + k + '"><b>' + esc(q.tit) + '</b></button></li>'; }).join('') + '</ol>' +
+          (b.nota ? '<p class="t-nota">' + esc(b.nota) + '</p>' : '') + '</div>';
       }
     });
     return h + '</div>';
+  }
+  function fmt(n) { return Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 1 }); }
+  var SETOR = {}; (D.setores || []).forEach(function (q) { SETOR[q[0]] = { nome: q[1], cor: q[2] }; });
+  if (SETOR.G) SETOR.GH = { nome: 'Circulação, sanitários e apoio', cor: '#DCDCD3' };
+  function idDoNivel(niv) { for (var i = 0; i < D.regua.length; i++) if (D.regua[i].rot === niv && D.regua[i].id) return D.regua[i].id; return null; }
+  function htmlAreas() {
+    var L = D.areas_nivel || [], mx = Math.max.apply(null, L.map(function (q) { return q.tot; })), usados = {};
+    var h = '<div class="t-areas" role="list">' + L.map(function (q) {
+      var id = idDoNivel(q.niv), bar = q.set.map(function (s) {
+        usados[s[0]] = 1;
+        return '<i style="width:' + (s[1] / mx * 100).toFixed(2) + '%;background:' + SETOR[s[0]].cor + '" title="' + esc(SETOR[s[0]].nome + ': ' + fmt(s[1]) + ' m²') + '"></i>';
+      }).join(''), desc = q.set.map(function (s) { return SETOR[s[0]].nome + ' ' + fmt(s[1]) + ' m²'; }).join('; ');
+      var rot = '<b>' + esc(q.niv) + '</b>';
+      return '<div class="a-l" role="listitem">' + (id ? '<button type="button" data-ir="' + id + '" title="Abrir a planta ' + esc(q.niv) + '">' + rot + '</button>' : '<span>' + rot + '</span>') +
+        '<span class="a-bar" role="img" aria-label="' + esc(q.niv + ': ' + fmt(q.tot) + ' m². ' + desc) + '">' + bar + '</span><span class="a-tot">' + fmt(q.tot) + ' m²</span></div>';
+    }).join('') + '</div>';
+    h += '<ul class="t-leg">' + Object.keys(SETOR).filter(function (k) { return usados[k]; }).map(function (k) { return '<li><i style="background:' + SETOR[k].cor + '"></i>' + esc(SETOR[k].nome) + '</li>'; }).join('') + '</ul>';
+    return h;
+  }
+  function htmlPrograma() {
+    var A = D.ambientes || [], h = '<div class="t-prog">';
+    'ABCDEFGH'.split('').forEach(function (k) {
+      var it = A.filter(function (a) { return a[1] === k; }); if (!it.length || !SETOR[k]) return;
+      var sub = it.reduce(function (t, a) { return t + a[3]; }, 0);
+      h += '<details><summary><i style="background:' + SETOR[k].cor + '"></i><span>' + esc(SETOR[k].nome) + '</span><b>' + fmt(Math.round(sub * 10) / 10) + ' m²</b></summary><table><tbody>' +
+        it.map(function (a) { var id = idDoNivel(a[2]); return '<tr><td>' + esc(a[0]) + '</td><td>' + (id ? '<button type="button" data-ir="' + id + '">' + esc(a[2]) + '</button>' : esc(a[2])) + '</td><td>' + fmt(a[3]) + '</td></tr>'; }).join('') +
+        '</tbody></table></details>';
+    });
+    return h + '</div>';
+  }
+  function htmlAmbientes(L) {
+    var tot = L.reduce(function (t, a) { return t + a[2]; }, 0);
+    return '<h3 class="amb-tit">Ambientes do nível</h3><ul class="amb">' + L.map(function (a) {
+      return '<li><i style="background:' + (SETOR[a[1]] ? SETOR[a[1]].cor : '#ccc') + '" title="' + esc(SETOR[a[1]] ? SETOR[a[1]].nome : '') + '"></i><span>' + esc(a[0]) + '</span><b>' + fmt(a[2]) + ' m²</b></li>';
+    }).join('') + '</ul><p class="amb-nota">' + fmt(Math.round(tot * 10) / 10) + ' m² nos ambientes do programa listados; a circulação, os núcleos e os sanitários públicos ficam no total do nível. <button type="button" class="lk" data-ir="projeto-areas">Áreas e programa</button></p>';
+  }
+  /* liga os blocos que reagem: galeria e figuras ampliáveis, mapas sobrepostos, percurso */
+  function ligaBlocos(tx, f) {
+    var gal = null;
+    f.blocos.forEach(function (b) { if (b.t === 'galeria') gal = b.itens; });
+    tx.querySelectorAll('[data-gal]').forEach(function (bt) { bt.addEventListener('click', function () { abreCaixa(gal, +bt.dataset.gal); }); });
+    tx.querySelectorAll('[data-caixa]').forEach(function (bt) { bt.addEventListener('click', function () { abreCaixa([{ img: bt.dataset.caixa, tit: '', leg: bt.dataset.leg, alt: bt.dataset.alt }], 0); }); });
+    tx.querySelectorAll('.t-sobre').forEach(function (fg) {
+      var r = fg.querySelector('input'), bb = fg.querySelector('.s-b');
+      var poe = function () { bb.style.opacity = (r.value / 100).toFixed(2); };
+      r.addEventListener('input', poe); poe();
+    });
+    var perc = null; f.blocos.forEach(function (b) { if (b.t === 'percurso') perc = b; });
+    tx.querySelectorAll('[data-perc]').forEach(function (bt) { bt.addEventListener('click', function () { iniciaPercurso(perc, +bt.dataset.perc); }); });
   }
   function poeTexto(i, semVoo, dur) {
     var p = S.ativo, n = p.folhas.length; S.folha = ((i % n) + n) % n;
@@ -1106,10 +1198,11 @@
     $('#p-conta').textContent = (S.folha + 1) + ' / ' + n;
     var tx = $('#p-texto'); tx.innerHTML = htmlTexto(f); tx.scrollTop = 0;
     tx.querySelectorAll('[data-ir]').forEach(function (b) { b.addEventListener('click', function () { abrir(b.dataset.ir); }); });
-    p.modo = f.modo || null;                    // o texto da estrutura mostra o esqueleto no volume
+    ligaBlocos(tx, f);
+    p.modo = f.modo || null;                    // o texto da estrutura mostra o esqueleto no volume; o do conforto, as setas
     marcaAtivo(); poeHash(idAtivo());
     if (!S.sem3d) {
-      atualizaVis(); poeCorte(null, semVoo ? 1 : undefined);
+      atualizaVis(); poeCorte(f.corte || null, semVoo ? 1 : undefined);
       if (f.vista) voar(f.vista, true, semVoo ? 0 : (dur || 1000));
     }
   }
@@ -1124,8 +1217,10 @@
     if (f.titulo) h += '<h3>' + f.titulo + '</h3>';
     if (f.texto) f.texto.forEach(function (t) { h += '<p>' + t.replace(/\n/g, '<br>') + '</p>'; });
     if (f.nota) h += '<p>' + f.nota + '</p>';
+    if (f.ambientes && f.ambientes.length) h += htmlAmbientes(f.ambientes);
     h += '<p class="fonte">Fonte: elaborado pelo autor, a partir do modelo do Revit.</p>';
     var tx = $('#p-texto'); tx.innerHTML = h; tx.scrollTop = 0;
+    tx.querySelectorAll('[data-ir]').forEach(function (b) { b.addEventListener('click', function () { abrir(b.dataset.ir); }); });
     visor.classList.remove('pronto');
     vz.iw = info.w; vz.ih = info.h; img.width = info.w; img.height = info.h;
     img.alt = (f.titulo || p.titulo) + (p.tipo === 'planta' ? ', planta do nível' : '');
@@ -1139,7 +1234,7 @@
   }
   function preenche(p) {
     var tx = p.tipo === 'texto';
-    painel.dataset.tipo = p.tipo; painel.dataset.doc = tx ? p.id : ''; painel.setAttribute('aria-label', tx ? (p === CRD ? 'Créditos' : 'Textos do projeto') : 'Prancha do ponto selecionado');
+    painel.dataset.tipo = p.tipo; painel.dataset.doc = tx ? p.id : ''; painel.setAttribute('aria-label', tx ? (p === CRD ? 'Créditos' : (p === REF ? 'Referências: estudos de caso' : 'Textos do projeto')) : 'Prancha do ponto selecionado');
     $('#p-ant').setAttribute('aria-label', tx ? 'Texto anterior' : 'Ponto anterior'); $('#p-prox').setAttribute('aria-label', tx ? 'Próximo texto' : 'Próximo ponto');
     $('#p-cheio').title = tx ? 'Ampliar o texto' : 'Ampliar a prancha'; $('#p-cheio').setAttribute('aria-label', $('#p-cheio').title);
     $('#p-olho').textContent = { planta: 'Planta', corte: 'Corte', detalhe: 'Detalhe ' + p.rot, estrutura: 'Estrutura', explodida: 'Conjunto', texto: p.rot }[p.tipo];
@@ -1159,11 +1254,13 @@
       '<p class="capa-cham">' + esc(c.chamada) + '</p><p class="capa-txt">' + esc(c.texto) + '</p>' +
       '<dl class="capa-num">' + c.numeros.map(function (q) { return '<div><dt>' + esc(q[0]) + '</dt><dd>' + esc(q[1]) + '</dd></div>'; }).join('') + '</dl>' +
       '<div class="capa-acoes"><button class="bt capa-ir" id="capa-ir" type="button">Explorar o modelo <span aria-hidden="true">→</span></button><button class="bt bt-txt" id="capa-ler" type="button">Ler o projeto</button>' +
+      (REF ? '<button class="bt bt-txt" id="capa-ref" type="button">Referências</button>' : '') +
       (CRD ? '<button class="bt bt-txt" id="capa-cred" type="button">Créditos</button>' : '') + '</div>' +
       '<p class="capa-aut">' + c.autoria.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</p></div>';
     $('#capa-ir').addEventListener('click', function () { poeCapa(false); });
     $('#capa-ler').addEventListener('click', function () { abrir('projeto'); });
     if (CRD) $('#capa-cred').addEventListener('click', function () { abrir(CRD.id); });
+    if (REF) $('#capa-ref').addEventListener('click', function () { abrir(REF.id); });
   }
   function poeCapa(sim, deAbrir) {
     // deAbrir: a capa sai porque um ponto ou um texto vai abrir (quem abre cuida do endereço e da câmera)
@@ -1184,9 +1281,10 @@
   /* ---------------- abrir e fechar pontos ---------------- */
   function marcaAtivo() {
     var id = idAtivo();
-    var sec = S.capa ? 'inicio' : (S.ativo === TXT ? 'projeto' : (S.ativo === CRD ? 'creditos' : 'modelo'));
+    var sec = S.capa ? 'inicio' : (S.ativo === TXT ? 'projeto' : (S.ativo === CRD ? 'creditos' : (S.ativo === REF ? 'referencias' : 'modelo')));
     $('#bt-projeto').setAttribute('aria-expanded', sec === 'projeto' ? 'true' : 'false'); $('#mi-creditos').setAttribute('aria-expanded', sec === 'creditos' ? 'true' : 'false');
-    [['mi-inicio', 'inicio'], ['bt-projeto', 'projeto'], ['mi-modelo', 'modelo'], ['mi-creditos', 'creditos']].forEach(function (q) {
+    $('#mi-referencias').setAttribute('aria-expanded', sec === 'referencias' ? 'true' : 'false');
+    [['mi-inicio', 'inicio'], ['bt-projeto', 'projeto'], ['mi-referencias', 'referencias'], ['mi-modelo', 'modelo'], ['mi-creditos', 'creditos']].forEach(function (q) {
       if (q[1] === sec) $('#' + q[0]).setAttribute('aria-current', 'page'); else $('#' + q[0]).removeAttribute('aria-current');
     });
     pinos.forEach(function (q) { q.el.classList.toggle('ativo', q.p.id === id); });
@@ -1205,6 +1303,8 @@
   }
   function abrir(id, semVoo) {
     var at = achaTexto(id), kt = at ? at.k : -1, p = at ? at.p : POR_ID[id]; if (!p) return;
+    if (S.corteU) poeCorteU(false, true);
+    if (S.perc && !S.apres) paraRoteiro(true);
     if (S.capa) poeCapa(false, true);
     var jaAberto = !!S.ativo;
     if (!jaAberto) S.legPref = undefined;
@@ -1239,6 +1339,209 @@
   }
   function inicio(v) { fechar(); voar(v || D.inicio, false, 1100); }
 
+  /* ---------------- caixa de imagem: galeria e figuras ampliadas ---------------- */
+  var CX = { itens: null, i: 0 };
+  function abreCaixa(itens, i) {
+    var dl = $('#caixa'); if (!dl || !itens) return;
+    CX.itens = itens; poeCaixa(i);
+    if (dl.showModal) { if (!dl.open) dl.showModal(); } else dl.setAttribute('open', '');
+  }
+  function poeCaixa(i) {
+    if (!CX.itens || !CX.itens.length) return;
+    var n = CX.itens.length; CX.i = ((i % n) + n) % n;
+    var q = CX.itens[CX.i], info = D.img[q.img];
+    var im = $('#cx-img'); im.src = (window.BPCL_IMG && window.BPCL_IMG[q.img]) || info.src; im.width = info.w; im.height = info.h; im.alt = q.alt || '';
+    $('#cx-leg').innerHTML = (q.tit ? '<b>' + esc(q.tit) + '</b> ' : '') + esc(q.leg || '');
+    $('#cx-conta').textContent = n > 1 ? (CX.i + 1) + ' / ' + n : '';
+    $('#cx-ant').hidden = $('#cx-prox').hidden = n < 2;
+  }
+  function fechaCaixa() { var dl = $('#caixa'); if (dl.close) dl.close(); else dl.removeAttribute('open'); }
+  function caixaAberta() { var dl = $('#caixa'); return !!(dl && dl.open); }
+
+  /* ---------------- camada Conforto: ar quente, luz, água e ventilação cruzada, em setas que andam ---------------- */
+  // percursos esquemáticos, no sistema do modelo (x leste, y norte, z cota), pelo pátio-jardim (x 73 a 87, y 133 a 143) e pelo lanternim (cota +39,50)
+  var CF = { g: null, setas: [], t0: 0 };
+  var CF_CAM = [
+    ['ar', 0xC8432B, [[74, 134, 23], [77, 136, 30], [81, 138, 36], [86.5, 138.6, 41.8]]],
+    ['ar', 0xC8432B, [[85, 142, 23.5], [83, 140, 31], [82, 139, 37], [87.5, 138.2, 42.3]]],
+    ['ar', 0xC8432B, [[104, 138, 31.5], [94, 138, 33], [86, 138.5, 37.5], [87, 138.8, 42.6]]],
+    ['ar', 0xC8432B, [[104, 141, 36], [95, 140, 37], [88, 139, 39], [86.8, 139, 43]]],
+    ['luz', 0xE8A92A, [[76, 131, 50], [79, 135, 41], [80, 137, 32], [80, 138, 23.2]]],
+    ['luz', 0xE8A92A, [[84, 144, 50], [83, 141, 41], [82, 140, 32], [82, 139.5, 23.2]]],
+    ['luz', 0xE8A92A, [[80, 128, 50], [80.5, 133, 41], [76, 136, 34.5], [70, 136, 31.6]]],
+    ['agua', 0x3D7FB8, [[63, 132, 38.6], [70, 134, 37.6], [74, 136, 36.9], [76, 136.5, 24]]],
+    ['agua', 0x3D7FB8, [[118, 139, 40.2], [104, 139, 39.7], [90, 139, 39.3], [86, 139, 25]]],
+    ['agua', 0x3D7FB8, [[78, 134, 22.6], [79, 126, 22.3], [80, 116, 21.8], [81, 106, 21.2]]],
+    ['vento', 0x3E9C7E, [[106, 123, 31.8], [106, 133, 31.8], [106, 143, 31.8], [106, 154, 31.8]]],
+    ['vento', 0x3E9C7E, [[122, 123, 31.8], [122, 133, 31.8], [122, 143, 31.8], [122, 154, 31.8]]],
+    ['vento', 0x3E9C7E, [[114, 123, 36.3], [114, 133, 36.3], [114, 143, 36.3], [114, 154, 36.3]]],
+    ['vento', 0x3E9C7E, [[132, 123, 36.3], [132, 133, 36.3], [132, 143, 36.3], [132, 154, 36.3]]]
+  ];
+  // curva suave pelos pontos (Catmull-Rom uniforme), amostrada e medida, para andar por ela a velocidade constante
+  function curva(P) {
+    var V = P.map(M), pts = [], n = 16;
+    for (var i = 0; i < V.length - 1; i++) {
+      var p0 = V[Math.max(0, i - 1)], p1 = V[i], p2 = V[i + 1], p3 = V[Math.min(V.length - 1, i + 2)];
+      for (var k = 0; k < n; k++) {
+        var t = k / n, t2 = t * t, t3 = t2 * t;
+        pts.push(new T.Vector3(
+          .5 * (2 * p1.x + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
+          .5 * (2 * p1.y + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3),
+          .5 * (2 * p1.z + (-p0.z + p2.z) * t + (2 * p0.z - 5 * p1.z + 4 * p2.z - p3.z) * t2 + (-p0.z + 3 * p1.z - 3 * p2.z + p3.z) * t3)));
+      }
+    }
+    pts.push(V[V.length - 1].clone());
+    var L = [0]; for (var j = 1; j < pts.length; j++) L.push(L[j - 1] + pts[j].distanceTo(pts[j - 1]));
+    var tot = L[L.length - 1];
+    return { pts: pts, len: tot, at: function (u, alvo) {
+      var d = Math.max(0, Math.min(1, u)) * tot, lo = 0, hi = L.length - 1;
+      while (hi - lo > 1) { var m = (lo + hi) >> 1; if (L[m] < d) lo = m; else hi = m; }
+      var s = L[hi] - L[lo] || 1; return alvo.copy(pts[lo]).lerp(pts[hi], (d - L[lo]) / s);
+    } };
+  }
+  function montaConforto() {
+    if (CF.g || S.sem3d) return;
+    CF.g = new T.Group(); CF.g.visible = false; CF.g.renderOrder = 40;
+    var cone = new T.CylinderGeometry(0, .42, 1.35, 10); cone.rotateX(Math.PI / 2);      // cone com a ponta para +Z: aponta com lookAt
+    CF_CAM.forEach(function (c) {
+      var cv = curva(c[2]), len = cv.len, seg = [];
+      for (var s = 1; s < cv.pts.length; s++) seg.push(cv.pts[s - 1], cv.pts[s]);
+      var lm = new T.LineBasicMaterial({ color: c[1], transparent: true, opacity: .55, depthTest: false, depthWrite: false });
+      var ln = new T.LineSegments(new T.BufferGeometry().setFromPoints(seg), lm); ln.renderOrder = 40; CF.g.add(ln);
+      var mm = new T.MeshBasicMaterial({ color: c[1], transparent: true, opacity: .95, depthTest: false, depthWrite: false });
+      var n = Math.max(2, Math.round(len / 4.5));
+      for (var i = 0; i < n; i++) { var m = new T.Mesh(cone, mm); m.renderOrder = 41; CF.g.add(m); CF.setas.push({ m: m, c: cv, k: i / n, v: (c[0] === 'luz' ? 7 : c[0] === 'agua' ? 4 : 3) / len }); }
+    });
+    scene.add(CF.g); passoConforto(0);
+  }
+  var _q = new T.Vector3();
+  function passoConforto(t) {
+    var mov = mq.calmo.matches ? 0 : t / 1000;
+    for (var i = 0; i < CF.setas.length; i++) {
+      var a = CF.setas[i], u = (a.k + mov * a.v) % 1;
+      a.c.at(u, a.m.position); a.c.at(u + .01, _q);
+      if (u + .01 >= 1) { a.c.at(u - .01, _q); _q.sub(a.m.position).negate().add(a.m.position); }
+      a.m.lookAt(_q);
+    }
+  }
+  function confortoVis() { return !!(S.camadas.conforto || (S.ativo && S.ativo.modo === 'conforto')); }
+
+  /* ---------------- corte deslizante: um plano que o leitor arrasta pelo volume ---------------- */
+  var CU = { eixo: 'y', faixa: { y: [95, 205], x: [55, 155], z: [15, 41] }, marcas: { y: [[138, 'AA']], x: [[120, 'BB']], z: [] }, valor: { y: 138, x: 120, z: 31.2 } };
+  D.pontos.forEach(function (p) { if (p.tipo === 'planta') CU.marcas.z.push([p.corte.valor, p.rot]); });
+  function poeCorteU(sim, semFechar) {
+    S.corteU = !!sim;
+    $('#ch-corte').setAttribute('aria-pressed', sim ? 'true' : 'false');
+    $('#corte-ctl').hidden = !sim; Z.sujas = true; sujaZonas();
+    if (S.sem3d) return;
+    if (sim) { if (S.ativo && !semFechar) fechar(); montaCorteU(); aplicaCorteU(true); }
+    else if (!semFechar) poeCorte(null);
+  }
+  function montaCorteU() {
+    var e = CU.eixo, f = CU.faixa[e], r = $('#cu-faixa');
+    r.min = f[0]; r.max = f[1]; r.step = .1; r.value = CU.valor[e];
+    document.querySelectorAll('#corte-ctl [data-eixo]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.eixo === e ? 'true' : 'false'); });
+    $('#cu-marcas').innerHTML = CU.marcas[e].map(function (m) { return '<button type="button" class="bt bt-txt" data-v="' + m[0] + '">' + esc(m[1]) + '</button>'; }).join('');
+    $('#cu-marcas').querySelectorAll('button').forEach(function (b) { b.addEventListener('click', function () { r.value = b.dataset.v; CU.valor[e] = +r.value; aplicaCorteU(true); }); });
+    poeLeituraCorte();
+  }
+  function poeLeituraCorte() {
+    var e = CU.eixo, v = CU.valor[e];
+    $('#cu-valor').textContent = e === 'z' ? 'cota ' + fmt(Math.round(v * 10) / 10) : (e === 'y' ? 'y ' : 'x ') + Math.round(v) + ' m';
+    $('#cu-faixa').setAttribute('aria-valuetext', $('#cu-valor').textContent);
+  }
+  function aplicaCorteU(anim) { poeLeituraCorte(); poeCorte({ eixo: CU.eixo, valor: CU.valor[CU.eixo] }, anim ? 500 : 1); }
+
+  /* ---------------- estudo solar: o sol calculado para o Campo Limpo, no dia e na hora escolhidos ---------------- */
+  var SOL = { lat: -23.65, lon: -46.77, fuso: -3, dia: 172, hora: 9 };
+  function posSol(dia, hora) {
+    // posição aproximada (fórmulas da NOAA): declinação e equação do tempo pelo dia do ano; hora legal de Brasília (UTC-3, sem horário de verão)
+    var g = 2 * Math.PI / 365 * (dia - 1 + (hora - 12) / 24);
+    var eqt = 229.18 * (.000075 + .001868 * Math.cos(g) - .032077 * Math.sin(g) - .014615 * Math.cos(2 * g) - .040849 * Math.sin(2 * g));
+    var dec = .006918 - .399912 * Math.cos(g) + .070257 * Math.sin(g) - .006758 * Math.cos(2 * g) + .000907 * Math.sin(2 * g) - .002697 * Math.cos(3 * g) + .00148 * Math.sin(3 * g);
+    var tst = hora * 60 + eqt + 4 * SOL.lon - 60 * SOL.fuso, ha = rad(tst / 4 - 180), fi = rad(SOL.lat);
+    var cz = Math.sin(fi) * Math.sin(dec) + Math.cos(fi) * Math.cos(dec) * Math.cos(ha), zen = Math.acos(Math.max(-1, Math.min(1, cz)));
+    var az = Math.atan2(Math.sin(ha), Math.cos(ha) * Math.sin(fi) - Math.tan(dec) * Math.cos(fi)) + Math.PI;     // a partir do norte, sentido horário
+    return { alt: Math.PI / 2 - zen, az: az };
+  }
+  function aplicaSol() {
+    if (S.sem3d) return;
+    var p = posSol(SOL.dia, SOL.hora), ce = Math.cos(Math.max(p.alt, rad(1.5)));
+    var dir = new T.Vector3(Math.sin(p.az) * ce, Math.sin(Math.max(p.alt, rad(1.5))), -Math.cos(p.az) * ce);     // na cena: X leste, Y alto, Z sul
+    sol.position.copy(CENTRO).add(dir.multiplyScalar(420));
+    var acima = p.alt > 0;
+    sol.intensity = acima ? lerp(2.6, .5, NOITE) * Math.min(1, .35 + p.alt / rad(25)) : 0;
+    sol.shadow.intensity = acima ? lerp(1, 0, NOITE) : 0;
+    var hh = Math.floor(SOL.hora), mm = Math.round((SOL.hora - hh) * 60);
+    $('#sol-leitura').textContent = (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm + ' · ' +
+      (acima ? 'altura ' + Math.round(p.alt * 180 / Math.PI) + '°, azimute ' + Math.round(p.az * 180 / Math.PI) + '°' : 'sol abaixo do horizonte');
+    renderer.shadowMap.needsUpdate = true; sujo = true;
+  }
+  function poeSol(sim) {
+    S.sol = !!sim; $('#ch-sol').setAttribute('aria-pressed', sim ? 'true' : 'false'); $('#sol-ctl').hidden = !sim; Z.sujas = true; sujaZonas();
+    if (S.sem3d) return;
+    if (sim) aplicaSol();
+    else { sol.position.copy(CENTRO).add(new T.Vector3(.46, .80, -.60).normalize().multiplyScalar(420)); aplicaNoite(NOITE); }
+  }
+
+  /* ---------------- roteiros: percurso a pé e modo apresentação ---------------- */
+  function poeHud(tit, x, i, n) {
+    var h = $('#hud'); h.hidden = false; raiz.classList.add('com-hud');
+    $('#hud-tit').textContent = tit; $('#hud-x').textContent = x || ''; $('#hud-x').hidden = !x;
+    $('#hud-conta').textContent = (i + 1) + ' / ' + n;
+    $('#hud-ant').disabled = i <= 0; $('#hud-prox').disabled = i >= n - 1;
+  }
+  function iniciaPercurso(b, i) {
+    if (!b || S.sem3d) return;
+    S.apres = null; S.perc = { tipo: 'perc', passos: b.passos, i: 0 };
+    if (S.ativo) fechar();
+    passoRoteiro(i || 0);
+    setTimeout(function () { var bt = $('#hud-prox'); if (bt && !bt.disabled) bt.focus({ preventScroll: true }); }, 60);
+  }
+  function passoRoteiro(i) {
+    var R = S.perc; if (!R) return;
+    var n = R.tipo === 'perc' ? R.passos.length : D.apresentacao.length; i = Math.max(0, Math.min(n - 1, i)); R.i = i;
+    if (R.tipo === 'perc') {
+      var q = R.passos[i];
+      poeHud(q.tit, q.x, i, n);
+      poeCorte(q.corte || null); voar(q.vista, false, mq.calmo.matches ? 0 : 1600);
+    } else {
+      var id = D.apresentacao[i];
+      if (!id) { if (S.ativo) fechar(); poeCapa(true); }
+      else abrir(id);
+      poeHud(tituloDe(id), '', i, n);
+    }
+  }
+  function tituloDe(id) {
+    if (!id) return 'Abertura';
+    var at = achaTexto(id); if (at) return at.p.rot + ' · ' + at.p.folhas[at.k].titulo;
+    var p = POR_ID[id]; return p ? (p.tipo === 'planta' ? 'Planta ' + p.rot : p.titulo) : id;
+  }
+  function paraRoteiro(semVolta) {
+    var era = S.perc; S.perc = null; S.apres = null;
+    $('#hud').hidden = true; raiz.classList.remove('com-hud', 'apresentando');
+    $('#bt-apres').setAttribute('aria-pressed', 'false');
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {});
+    if (era && era.tipo === 'perc' && !semVolta) { poeCorte(null); voar(D.inicio, false, 1200); }
+  }
+  function iniciaApresentacao() {
+    if (S.perc) paraRoteiro(true);
+    S.perc = { tipo: 'apres', i: 0 }; S.apres = true;
+    raiz.classList.add('apresentando'); $('#bt-apres').setAttribute('aria-pressed', 'true'); abreIndice(false);
+    var el = document.documentElement;
+    if (el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen().catch(function () {});
+    passoRoteiro(0);
+  }
+
+  /* ---------------- link do que está aberto ---------------- */
+  function copiaLink() {
+    var url = location.href, ok = function () { avisa('Link copiado: ' + url); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, function () { window.prompt('Copie o link:', url); });
+    else window.prompt('Copie o link:', url);
+  }
+  var tAvisa = 0;
+  function avisa(msg) { var el = $('#recado'); el.textContent = msg; el.classList.add('vis'); clearTimeout(tAvisa); tAvisa = setTimeout(function () { el.classList.remove('vis'); }, 2600); }
+
   /* ---------------- comandos ---------------- */
   function ligaComandos() {
     $('#p-fechar').addEventListener('click', fechar);
@@ -1253,6 +1556,8 @@
     else $('#bt-projeto').hidden = true;
     if (CRD) $('#mi-creditos').addEventListener('click', function () { abreIndice(false); if (S.ativo === CRD) fechar(); else abrir(CRD.id); });
     else $('#mi-creditos').hidden = true;
+    if (REF) $('#mi-referencias').addEventListener('click', function () { abreIndice(false); if (S.ativo === REF) fechar(); else abrir(REF.id); });
+    else $('#mi-referencias').hidden = true;
     $('#mi-modelo').addEventListener('click', function () { abreIndice(false); if (S.capa) poeCapa(false); else if (S.ativo) fechar(); });
     if (D.capa) $('#mi-inicio').addEventListener('click', function () { poeCapa(true); }); else $('#mi-inicio').hidden = true;
     document.addEventListener('pointerdown', function (e) { if (!$('#indice').hidden && !e.target.closest('.carimbo')) abreIndice(false); });
@@ -1289,8 +1594,38 @@
       S.camadas.luz = !S.camadas.luz; this.setAttribute('aria-pressed', S.camadas.luz ? 'true' : 'false');
       poeNoite(S.camadas.luz); atualizaVis();
     });
+    $('#ch-conforto').addEventListener('click', function () {
+      if (S.sem3d) return;
+      if (S.ativo && S.ativo.modo === 'conforto') return;
+      S.camadas.conforto = !S.camadas.conforto; atualizaVis();
+    });
+    $('#ch-corte').addEventListener('click', function () { poeCorteU(!S.corteU); });
+    document.querySelectorAll('#corte-ctl [data-eixo]').forEach(function (b) { b.addEventListener('click', function () { CU.eixo = b.dataset.eixo; montaCorteU(); aplicaCorteU(true); }); });
+    $('#cu-faixa').addEventListener('input', function () { CU.valor[CU.eixo] = +this.value; aplicaCorteU(false); });
+    $('#ch-sol').addEventListener('click', function () { poeSol(!S.sol); });
+    $('#sol-dia').addEventListener('change', function () { SOL.dia = +this.value; aplicaSol(); });
+    $('#sol-hora').addEventListener('input', function () { SOL.hora = +this.value; aplicaSol(); });
+    $('#p-link').addEventListener('click', copiaLink);
+    $('#bt-apres').addEventListener('click', function () { if (S.apres) paraRoteiro(); else iniciaApresentacao(); });
+    $('#hud-ant').addEventListener('click', function () { passoRoteiro(S.perc.i - 1); });
+    $('#hud-prox').addEventListener('click', function () { passoRoteiro(S.perc.i + 1); });
+    $('#hud-sair').addEventListener('click', function () { paraRoteiro(); });
+    $('#cx-fechar').addEventListener('click', fechaCaixa);
+    $('#cx-ant').addEventListener('click', function () { poeCaixa(CX.i - 1); });
+    $('#cx-prox').addEventListener('click', function () { poeCaixa(CX.i + 1); });
+    $('#caixa').addEventListener('click', function (e) { if (e.target === this) fechaCaixa(); });     // clique fora da imagem fecha
+    document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement && S.apres) paraRoteiro(); });
     document.addEventListener('keydown', function (e) {
-      if (e.target.closest && e.target.closest('input, textarea')) return;
+      if (caixaAberta()) {
+        if (e.key === 'ArrowRight') { poeCaixa(CX.i + 1); e.preventDefault(); } else if (e.key === 'ArrowLeft') { poeCaixa(CX.i - 1); e.preventDefault(); }
+        return;                                    // o Esc fecha o diálogo sozinho
+      }
+      if (e.target.closest && e.target.closest('input, textarea, select')) return;
+      if (S.perc) {
+        if (e.key === 'Escape') { paraRoteiro(); e.preventDefault(); return; }
+        if (e.key === 'ArrowRight' || e.key === 'PageDown') { passoRoteiro(S.perc.i + 1); e.preventDefault(); return; }
+        if (e.key === 'ArrowLeft' || e.key === 'PageUp') { passoRoteiro(S.perc.i - 1); e.preventDefault(); return; }
+      }
       if (S.capa) { if (e.key === 'Escape') poeCapa(false); return; }            // na abertura, só o Esc: entra no modelo
       if (e.key === 'Escape') { if (!$('#indice').hidden) abreIndice(false); else if (raiz.classList.contains('cheio')) $('#p-cheio').click(); else fechar(); }
       else if (S.ativo && S.ativo.tipo === 'texto' && (e.key === 'PageDown' || e.key === 'PageUp')) return;      // no texto, essas teclas rolam a folha

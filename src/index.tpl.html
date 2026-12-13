@@ -24,9 +24,10 @@
       <p class="autor">Rafael Gomes Cardim Maikel</p>
       <nav class="menu" id="menu" aria-label="Seções do site">
         <button class="mi" id="mi-inicio" type="button" title="Abertura do site">Início</button>
-        <button class="mi" id="bt-projeto" type="button" aria-expanded="false" aria-controls="painel" title="Motivação, terreno, partido, estrutura e números">O projeto</button>
+        <button class="mi" id="bt-projeto" type="button" aria-expanded="false" aria-controls="painel" title="Motivação, terreno, partido, estrutura, conforto, áreas e conclusão">O projeto</button>
+        <button class="mi" id="mi-referencias" type="button" aria-expanded="false" aria-controls="painel" title="León de Greiff, Fernando Botero e Biblioteca de São Paulo">Referências</button>
         <button class="mi" id="mi-modelo" type="button" title="O volume em 3D e os 17 pontos">Modelo</button>
-        <button class="mi" id="mi-creditos" type="button" aria-expanded="false" aria-controls="painel" title="Ficha técnica, dedicatória e referências">Créditos</button>
+        <button class="mi" id="mi-creditos" type="button" aria-expanded="false" aria-controls="painel" title="Ficha técnica, dedicatória e bibliografia">Créditos</button>
         <button class="bt bt-indice" id="bt-indice" type="button" aria-expanded="false" aria-controls="indice" title="Índice dos pontos do modelo e dos textos">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" /></svg>
           <span id="bt-indice-rot">17 pontos</span>
@@ -38,6 +39,35 @@
     <nav class="regua" id="regua" aria-label="Plantas por nível"></nav>
 
     <div class="pe" id="pe">
+      <div class="ctl" id="corte-ctl" hidden role="group" aria-label="Corte deslizante">
+        <div class="ctl-lin">
+          <span class="ctl-tit">Corte</span>
+          <button class="bt bt-txt" type="button" data-eixo="y" aria-pressed="true" title="Corte transversal, olhando para o norte">norte–sul</button>
+          <button class="bt bt-txt" type="button" data-eixo="x" aria-pressed="false" title="Corte longitudinal, olhando para o oeste">leste–oeste</button>
+          <button class="bt bt-txt" type="button" data-eixo="z" aria-pressed="false" title="Corte horizontal, como uma planta">níveis</button>
+        </div>
+        <div class="ctl-lin">
+          <input type="range" id="cu-faixa" aria-label="Posição do plano de corte">
+          <output id="cu-valor"></output>
+        </div>
+        <div class="ctl-lin ctl-marcas"><span class="ctl-nota">ir a</span><span id="cu-marcas"></span></div>
+      </div>
+      <div class="ctl" id="sol-ctl" hidden role="group" aria-label="Estudo solar">
+        <div class="ctl-lin">
+          <span class="ctl-tit">Sol</span>
+          <select id="sol-dia" aria-label="Dia do ano">
+            <option value="172">21 de junho · solstício de inverno</option>
+            <option value="80">20 de março · equinócio</option>
+            <option value="266">22 de setembro · equinócio</option>
+            <option value="355">21 de dezembro · solstício de verão</option>
+          </select>
+        </div>
+        <div class="ctl-lin">
+          <input type="range" id="sol-hora" min="6" max="18.5" step="0.25" value="9" aria-label="Hora do dia">
+          <output id="sol-leitura"></output>
+        </div>
+        <p class="ctl-nota">Posição calculada para o terreno (23°39′ S), na hora de Brasília. As sombras são as do modelo.</p>
+      </div>
       <div class="legenda-estr" id="legenda-estr" hidden>
         <span><i style="background:#2F4F7F"></i>concreto</span>
         <span><i style="background:#BE503A"></i>aço</span>
@@ -53,6 +83,9 @@
         <button class="chip" type="button" id="ch-mobiliario" aria-pressed="false">Mobiliário</button>
         <button class="chip" type="button" id="ch-luz" aria-pressed="false">Iluminação</button>
         <button class="chip" type="button" id="ch-paisagismo" aria-pressed="false">Paisagismo</button>
+        <button class="chip" type="button" id="ch-conforto" aria-pressed="false" title="Ar quente, luz natural, água da chuva e ventilação cruzada">Conforto</button>
+        <button class="chip" type="button" id="ch-corte" aria-pressed="false" aria-controls="corte-ctl" title="Um plano de corte que você arrasta pelo volume">Corte</button>
+        <button class="chip" type="button" id="ch-sol" aria-pressed="false" aria-controls="sol-ctl" title="O sol no Campo Limpo, por dia e hora">Sol</button>
       </div>
       <div class="vistas" role="group" aria-label="Vistas">
         <button class="bt bt-norte" type="button" id="bt-norte" title="Norte · voltar à vista geral" aria-label="Voltar à vista geral">
@@ -60,6 +93,7 @@
         </button>
         <button class="bt bt-txt" type="button" id="bt-inicio" title="Vista geral do conjunto">geral</button>
         <button class="bt bt-txt" type="button" id="bt-topo" title="Vista de cima">topo</button>
+        <button class="bt bt-txt" type="button" id="bt-apres" aria-pressed="false" title="Apresentação em tela cheia, na ordem da banca (setas para avançar, Esc para sair)">apresentar</button>
       </div>
     </div>
 
@@ -83,6 +117,9 @@
         <p class="p-sub" id="p-sub"></p>
       </div>
       <div class="p-acoes">
+        <button class="bt bt-ico" type="button" id="p-link" title="Copiar o link deste ponto" aria-label="Copiar o link deste ponto">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 9.5l3-3M7 4.5l1.2-1.2a2.5 2.5 0 013.5 3.5L10.5 8M9 11.5l-1.2 1.2a2.5 2.5 0 01-3.5-3.5L5.5 8"/></svg>
+        </button>
         <button class="bt bt-ico" type="button" id="p-cheio" aria-pressed="false" title="Ampliar a prancha" aria-label="Ampliar a prancha">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2H2v4M10 2h4v4M6 14H2v-4M10 14h4v-4"/></svg>
         </button>
@@ -110,6 +147,26 @@
   </aside>
 
   <section class="capa" id="capa" aria-label="Abertura" aria-hidden="true"></section>
+
+  <div class="hud" id="hud" hidden role="region" aria-label="Roteiro" aria-live="polite">
+    <div class="hud-txt"><p class="hud-conta" id="hud-conta"></p><p class="hud-tit" id="hud-tit"></p><p class="hud-x" id="hud-x"></p></div>
+    <div class="hud-bts">
+      <button class="bt bt-txt" type="button" id="hud-ant">‹ anterior</button>
+      <button class="bt bt-txt" type="button" id="hud-prox">próximo ›</button>
+      <button class="bt bt-ico" type="button" id="hud-sair" title="Sair (Esc)" aria-label="Sair do roteiro"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg></button>
+    </div>
+  </div>
+  <p class="recado" id="recado" role="status"></p>
+
+  <dialog class="caixa" id="caixa" aria-label="Imagem ampliada">
+    <figure>
+      <img id="cx-img" alt="">
+      <figcaption><span id="cx-leg"></span> <span class="cx-conta" id="cx-conta"></span></figcaption>
+    </figure>
+    <button class="bt bt-ico cx-fechar" type="button" id="cx-fechar" title="Fechar (Esc)" aria-label="Fechar"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg></button>
+    <button class="bt bt-ico cx-ant" type="button" id="cx-ant" aria-label="Imagem anterior"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg></button>
+    <button class="bt bt-ico cx-prox" type="button" id="cx-prox" aria-label="Próxima imagem"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg></button>
+  </dialog>
 
 </div>
 <!--@@SCRIPTS@@-->

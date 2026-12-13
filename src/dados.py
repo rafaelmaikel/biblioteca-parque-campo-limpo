@@ -2,6 +2,7 @@
 """Pontos do site. Coordenadas no sistema do modelo do Revit (x leste, y norte, z cota, em metros).
 Nomes, subtítulos e textos vêm do caderno (níveis das plantas, legendas dos cortes e detalhes, slides da estrutura)."""
 import json, os
+import estudos as ES
 ENTRADA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'dados_de_entrada')      # níveis, textos da estrutura e eixos da sonda F80
 
 NIV = {n['nivel']: n for n in json.load(open(os.path.join(ENTRADA, 'niveis.json'), encoding='utf-8'))}
@@ -26,7 +27,8 @@ def planta(pid, nivel, cota, corte_z, ancora, img):
     n = NIV[nivel]
     return {'id': pid, 'tipo': 'planta', 'rot': nivel, 'nome': n['rot'], 'titulo': nivel, 'sub': n['sub'], 'cota': cota,
             'ancoras': [ancora], 'corte': {'eixo': 'z', 'valor': corte_z}, 'vista': V_PLANTA(cota), 'eixos': corte_z,
-            'folhas': [{'img': img, 'rot': 'Planta', 'nota': 'Planta do nível, com os ambientes numerados e as áreas medidas no modelo.'}]}
+            'folhas': [{'img': img, 'rot': 'Planta', 'nota': 'Planta do nível, com os ambientes numerados e as áreas medidas no modelo.',
+                        'ambientes': ES.ambientes_do_nivel(nivel)}] + ([ES.folha_ilum(nivel, 'ilum_' + pid[-2:])] if nivel in ES.ILUM else [])}
 
 
 PONTOS = [
@@ -133,6 +135,7 @@ PROJETO = {
                  {'img': 'mapa_cultura', 'tit': 'Cultura', 'leg': 'densidade de equipamentos culturais', 'rampa': RAMPA_CULTURA, 'esc': ['baixa', 'alta'],
                   'alt': 'Mapa do município de São Paulo com a densidade de equipamentos culturais. A mancha mais densa, em azul-escuro, fica no centro expandido. O terreno, marcado na borda sudoeste, fica onde a densidade é baixa.'}],
               'nota': 'O ponto em terracota marca o terreno; o contorno, o distrito do Campo Limpo.'},
+             ES.SOBREPOR,
              {'t': 'h', 'x': 'Espaços luminosos e opacos'},
              {'t': 'p', 'x': 'Um dos norteadores do projeto vem de Milton Santos: luminosos são os espaços onde se concentram fluxos, infraestrutura e investimento; opacos, os que ficam à margem deles.'},
              {'t': 'p', 'x': 'Lidos lado a lado, os dois mapas desenham essa geografia em São Paulo: valores altos e muitos equipamentos culturais no centro expandido; valores baixos e oferta cultural rarefeita na franja, onde está o Campo Limpo.'},
@@ -148,7 +151,10 @@ PROJETO = {
              {'t': 'p', 'x': 'A área é uma Zona Especial de Interesse Social 2 (ZEIS-2): lotes vazios ou subutilizados, em região com infraestrutura urbana, destinados sobretudo à habitação de interesse social e aos usos que a complementam. A biblioteca-parque entra como equipamento público desse entorno; em ZEIS, a implantação de equipamentos sociais está sujeita à manifestação de órgão municipal intersecretarial.'},
              {'t': 'p', 'x': 'A encosta cai 16 m entre a via alta (+30,00), a oeste, e o vale (+14,00), a leste. Foi essa diferença de cota que definiu o partido.'},
              {'t': 'p', 'x': 'Com 11.636 m² de área construída, o coeficiente de aproveitamento é de 0,59, abaixo do básico de 1,0, o que dispensa a outorga onerosa. A projeção do edifício ocupa 24% do terreno, e 9.893 m², ou 51%, ficam em solo permeável e vegetado.'},
-             {'t': 'fonte', 'x': 'Do caderno: Recorte urbano: Campo Limpo; Por que um CA mais baixo; Partido e acessos.'},
+             ES.LOCALIZACAO,
+             {'t': 'h', 'x': 'Parâmetros urbanísticos'},
+             ES.PARAMETROS,
+             {'t': 'fonte', 'x': 'Do caderno: Recorte urbano: Campo Limpo; Por que um CA mais baixo; Partido e acessos; Áreas do projeto. Localização: prancha 01, quadro 06 (ortofoto fornecida pelo autor).'},
          ]},
         {'id': 'partido', 'rot': 'Partido', 'titulo': 'Partido arquitetônico',
          'sub': 'a biblioteca em nível com a rua de cima; o parque desce a encosta em patamares',
@@ -167,6 +173,8 @@ PROJETO = {
              {'t': 'h', 'x': 'Acessos e programa'},
              {'t': 'p', 'x': 'A via alta entra em nível na barra. A rua norte chega pela passarela ao terraço do +26,00. Pelo sul, a alameda e o caminho do jardim de chuva levam ao pátio e à praça da entrada (+22,00). A leste, a rua do vale leva à praça do +18,00, ao foyer do auditório (+16,90) e à bacia (+14,00).'},
              {'t': 'p', 'x': 'Embaixo ficam o auditório, as exposições, as oficinas e o espaço infantil; no +26,00, as salas de capacitação; no alto, a barra de acervo e leitura.'},
+             {'t': 'h', 'x': 'Percurso'},
+             ES.PERCURSO,
              {'t': 'ir', 'itens': [['planta-22', 'Planta +22,00'], ['corte-aa', 'Corte AA'], ['explodida', 'Axonometria explodida']]},
              {'t': 'fonte', 'x': 'Do caderno: abertura do capítulo Biblioteca-Parque Campo Limpo; Partido e acessos; Implantação e circulação em seis passos. Diagramas elaborados pelo autor, a partir do modelo do Revit.'},
          ]},
@@ -182,6 +190,8 @@ PROJETO = {
              {'t': 'ir', 'itens': [['estrutura', 'Esqueleto estrutural'], ['balanco', 'Balanço leste'], ['d3', 'Implúvio e lanternim'], ['d4', 'Vidro U e janela maxim-ar']]},
              {'t': 'fonte', 'x': 'Do caderno: Esqueleto estrutural; Iluminação; Conclusões.'},
          ]},
+        ES.CONFORTO,
+        ES.AREAS,
         {'id': 'numeros', 'rot': 'Números', 'titulo': 'O projeto em números',
          'sub': 'medidas tiradas do modelo do Revit',
          'vista': vista([100, 145, 24], 40, 30, 92),
@@ -202,6 +212,8 @@ PROJETO = {
              {'t': 'p', 'x': 'No Campo Limpo, a proposta é transformar um vazio urbano em lugar de encontro, conhecimento, permanência e pertencimento.', 'forte': 1},
              {'t': 'fonte', 'x': 'Do caderno: Áreas do projeto; Por que um CA mais baixo; Conclusões. Árvores contadas no modelo, como no quadro de árvores da prancha A1.'},
          ]},
+        ES.IMAGENS,
+        ES.CONCLUSAO,
     ],
 }
 
@@ -248,8 +260,8 @@ CAPA = {
     'autoria': ['Rafael Gomes Cardim Maikel', 'Orientador: Prof. Dr. Jaime Martin Vega Rocabado', 'Fundação Belas Artes de São Paulo · Arquitetura e Urbanismo', 'São Paulo, 2026'],
 }
 
-# Créditos: ficha técnica (folha de rosto do caderno e carimbo da prancha A1), dedicatória e referências do caderno que os textos
-# do site citam. A dedicatória é o texto que o autor mandou em 07/12/2026, palavra por palavra, um parágrafo por linha do que
+# Créditos: ficha técnica (folha de rosto do caderno e carimbo da prancha A1), dedicatória e a bibliografia completa do caderno
+# (id 'referencias' mantido, para os links antigos #creditos-referencias continuarem valendo). A dedicatória é o texto que o autor mandou em 07/12/2026, palavra por palavra, um parágrafo por linha do que
 # ele escreveu (substitui a versão anterior, montada a partir da do caderno e dos pedidos dele).
 CREDITOS = {
     'id': 'creditos', 'tipo': 'texto', 'rot': 'Créditos', 'nome': 'Créditos', 'titulo': 'Créditos', 'sub': '', 'entorno': True,
@@ -280,19 +292,7 @@ CREDITOS = {
              {'t': 'ded', 'x': 'Agradeço também aos Urbanos, meus colegas da Urban Systems.'},
              {'t': 'ded', 'x': 'Por fim, a todos que fizeram parte da minha formação acadêmica, profissional e pessoal.'},
          ]},
-        {'id': 'referencias', 'rot': 'Referências', 'titulo': 'Referências', 'sub': 'as que os textos deste site citam, como estão no caderno',
-         'vista': INICIO,
-         'blocos': [
-             {'t': 'refs', 'itens': [
-                 'INSTITUTO BRASILEIRO DE GEOGRAFIA E ESTATÍSTICA. Censo demográfico 2022. Rio de Janeiro: IBGE, 2023. Disponível em: https://www.ibge.gov.br/estatisticas/sociais/populacao/22827-censo-2022.html. Acesso em: 10 jun. 2026.',
-                 'INTERNATIONAL FEDERATION OF LIBRARY ASSOCIATIONS AND INSTITUTIONS; UNITED NATIONS EDUCATIONAL, SCIENTIFIC AND CULTURAL ORGANIZATION. The IFLA-UNESCO Public Library Manifesto 2022. The Hague: IFLA, 2022. Disponível em: https://www.ifla.org/public-library-manifesto/. Acesso em: 18 jun. 2026.',
-                 'SANTOS, Milton. A natureza do espaço: técnica e tempo, razão e emoção. 4. ed. São Paulo: Edusp, 2002.',
-                 'SÃO PAULO (Município). GeoSampa: Mapa Digital da Cidade de São Paulo. São Paulo: Prefeitura do Município de São Paulo, [s.d.]. Disponível em: https://geosampa.prefeitura.sp.gov.br. Acesso em: 10 jun. 2026.',
-                 'SÃO PAULO (Município). Lei nº 16.050, de 31 de julho de 2014. Aprova a Política de Desenvolvimento Urbano e o Plano Diretor Estratégico do Município de São Paulo. São Paulo: Prefeitura do Município de São Paulo, 2014. Disponível em: https://legislacao.prefeitura.sp.gov.br/leis/lei-16050-de-31-de-julho-de-2014/consolidado. Acesso em: 10 jun. 2026.',
-                 'SÃO PAULO (Município). Lei nº 16.402, de 22 de março de 2016. Disciplina o parcelamento, o uso e a ocupação do solo no Município de São Paulo, de acordo com a Lei nº 16.050/2014. São Paulo: Prefeitura do Município de São Paulo, 2016. Disponível em: https://legislacao.prefeitura.sp.gov.br/leis/lei-16402-de-22-de-marco-de-2016. Acesso em: 10 jun. 2026.',
-             ]},
-             {'t': 'fonte', 'x': 'A lista completa, com as normas e os estudos de caso, está nas Referências do caderno.'},
-         ]},
+        dict(ES.folha_bibliografia(), vista=INICIO),
     ],
 }
 
@@ -314,12 +314,24 @@ def camadas():
 def dados(img_man, img_src):
     imgs = {k: {'w': v['w'], 'h': v['h'], 'src': img_src(k)} for k, v in img_man.items()}
     ids = {p['id'] for p in PONTOS}
-    for f in PROJETO['folhas'] + CREDITOS['folhas']:  # os atalhos dos textos só podem apontar para pontos que existem
-        for bl in f['blocos']:
-            if bl['t'] == 'ir':
-                assert all(i in ids for i, _ in bl['itens']), bl
-            for it in (bl.get('itens') or []):
-                if isinstance(it, dict) and 'img' in it:
-                    assert it['img'] in img_man, it['img']
+    docs = [PROJETO, ES.REFERENCIAS, CREDITOS]
+    for d in docs:                                   # os atalhos podem apontar para pontos ou para folhas de texto
+        ids.add(d['id']); ids.update(d['id'] + '-' + f['id'] for f in d['folhas'])
+    for p in PONTOS:
+        for f in p['folhas']:
+            assert f['img'] in img_man, f['img']
+    for d in docs:
+        for f in d['folhas']:
+            for bl in f['blocos']:
+                if bl['t'] == 'ir':
+                    assert all(i in ids for i, _ in bl['itens']), bl
+                for k in ('img', 'a', 'b'):
+                    if k in bl: assert bl[k] in img_man, bl[k]
+                for it in (bl.get('itens') or []):
+                    if isinstance(it, dict) and 'img' in it:
+                        assert it['img'] in img_man, it['img']
+    assert all(i == '' or i in ids for i in ES.APRESENTACAO), [i for i in ES.APRESENTACAO if i and i not in ids]
     return {'pontos': PONTOS, 'regua': REGUA, 'eixos': EIXOS, 'inicio': INICIO, 'topo': TOPO, 'img': imgs, 'camadas': camadas(), 'projeto': PROJETO, 'capa': CAPA, 'creditos': CREDITOS,
+            'estudos': ES.REFERENCIAS, 'setores': [list(x) for x in ES.SETORES], 'areas_nivel': ES.areas_por_nivel(), 'ambientes': [list(a) for a in ES.AMBIENTES],
+            'apresentacao': ES.APRESENTACAO,
             'modelo': 'TFG_Modelo_ALT07_Rampa_Entrada_v08_banca.rvt, gravado em 23/11/2026'}
