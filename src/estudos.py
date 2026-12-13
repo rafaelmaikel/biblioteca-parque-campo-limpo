@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Conteúdo novo do site, tirado do caderno e das pranchas da banca final:
 - aba "Referências": os três estudos de caso do caderno (León de Greiff, Fernando Botero e Biblioteca São Paulo);
-- folhas novas de "O projeto": conforto, áreas e programa, imagens e conclusão;
+- folhas novas de "O projeto": áreas e programa, imagens e conclusão;
 - quadro de ambientes por nível (plano de necessidades, caderno p. 85) e plantas de iluminação (caderno p. 107-113);
 - bibliografia completa (caderno p. 121-124);
 - percurso a pé e sequência do modo apresentação.
@@ -129,7 +129,7 @@ REFERENCIAS = {
              {'t': 'cit', 'x': 'O edifício acomodado à encosta, com coberturas e patamares usados como praças e terraços, e a saída do ar quente por efeito chaminé, que no Campo Limpo acontece pelo pátio-jardim e pelo lanternim.', 'fonte': 'O que traz ao projeto (caderno, p. 64)'},
              {'t': 'nota', 'x': 'Com esta folha aberta, o volume aparece cortado no eixo AA: dá para ver os patamares a cada 4 m descendo a encosta.'},
              {'t': 'h', 'x': 'Ver no projeto'},
-             {'t': 'ir', 'itens': [['corte-aa', 'Patamares de 4 m no corte AA'], ['planta-26', 'Terraços-jardim no +26,00'], ['d3', 'Pátio-jardim e lanternim (D3)'], ['projeto-conforto', 'Efeito chaminé']]},
+             {'t': 'ir', 'itens': [['corte-aa', 'Patamares de 4 m no corte AA'], ['planta-26', 'Terraços-jardim no +26,00'], ['d3', 'Pátio-jardim e lanternim (D3)']]},
              {'t': 'fonte', 'x': 'Do caderno: Estudos de caso, Parque Biblioteca León de Greiff. Ficha técnica: Quadro 2 (fonte: ArchDaily CL). Sem fotos no site: as imagens do caso estão no caderno, com os créditos.'},
          ]},
         {'id': 'botero', 'rot': 'Fernando Botero', 'titulo': 'Parque Biblioteca Fernando Botero',
@@ -165,29 +165,6 @@ REFERENCIAS = {
 }
 
 # ---------------- folhas novas de "O projeto" ----------------
-# perspectiva cortada "Estrutura e conforto" (BPCL_17, prancha 02): as oito notas, como no desenho
-CONFORTO = {
-    'id': 'conforto', 'rot': 'Conforto', 'titulo': 'Estrutura e conforto',
-    'sub': 'ar, luz e água pelo pátio-jardim e pelo lanternim',
-    'modo': 'conforto', 'corte': CORTE_AA, 'vista': vista([92, 140, 28], 165, 16, 62),
-    'blocos': [
-        {'t': 'p', 'x': 'A perspectiva cortada no eixo AA mostra como a estrutura e o conforto trabalham juntos. O pátio-jardim, no centro da barra, é ao mesmo tempo chaminé, poço de luz e implúvio.'},
-        {'t': 'nota', 'x': 'Com esta folha aberta, o volume ganha a camada Conforto: em vermelho, o ar quente subindo pelo pátio e saindo pelo lanternim; em amarelo, a luz que desce do lanternim; em azul, a água das coberturas indo para o pátio e o jardim; em verde, o ar que cruza a barra de uma fachada à outra. As setas são esquemáticas.'},
-        {'t': 'figura', 'img': 'conforto', 'alt': 'Perspectiva cortada da barra, vista do sul, com setas vermelhas de ar quente subindo pelo pátio até o lanternim, setas amarelas de luz descendo pela caixa de vidro U e setas azuis da água das coberturas caindo para o jardim central. Notas numeradas de 1 a 8.',
-         'leg': 'Estrutura e conforto: perspectiva cortada no eixo AA, vista do sul. Elaborado pelo autor, a partir do modelo do Revit.'},
-        {'t': 'lista', 'itens': [
-            ['Malha estrutural', '10 x 10 m, com pilares e vigas de concreto.'],
-            ['Treliças metálicas', 'nas linhas D e E, levam o balanço da barra e da educação aos pilares-árvore.'],
-            ['Ponte paramétrica', 'passarela de trama metálica sobre a rua, no nível +26,00.'],
-            ['Lanternim', 'luz zenital pelo vidro serigrafado; o ar quente sai pelas venezianas.'],
-            ['Brises na fachada oeste', 'sombra no fim da tarde.'],
-            ['Jardim central', 'o ar quente sobe pelo vazio (efeito chaminé) e a luz desce aos pisos pela caixa de vidro U.'],
-            ['C.Glass com janela aberta', 'ventilação cruzada em cada piso.'],
-            ['Implúvio', 'as coberturas caem para o pátio (16,7% na ala oeste e 3,2% na barra) e a água da chuva vai para o jardim.']]},
-        {'t': 'ir', 'itens': [['d3', 'Implúvio e lanternim (D3)'], ['d4', 'Vidro U e janela maxim-ar (D4)'], ['d1', 'Brises da fachada oeste (D1)'], ['d2', 'Ponte P1 (D2)']]},
-        {'t': 'fonte', 'x': 'Da prancha 02: Estrutura e conforto. Do caderno: Esqueleto estrutural e Iluminação.'},
-    ],
-}
 
 AREAS = {
     'id': 'areas', 'rot': 'Áreas', 'titulo': 'Áreas e programa',
@@ -265,7 +242,7 @@ PERCURSO = {'t': 'percurso', 'tit': 'Da via alta ao vale, a pé', 'passos': [
 # sequência do modo apresentação (endereços do site)
 APRESENTACAO = ['', 'projeto-motivacao', 'projeto-terreno', 'estudos-visao', 'estudos-leon', 'estudos-botero', 'estudos-bsp',
                 'projeto-partido', 'planta-15', 'planta-18', 'planta-22', 'planta-26', 'planta-30', 'planta-34', 'corte-aa', 'corte-bb',
-                'd1', 'd2', 'd3', 'd4', 'projeto-estrutura', 'projeto-conforto', 'explodida', 'projeto-areas', 'projeto-numeros',
+                'd1', 'd2', 'd3', 'd4', 'projeto-estrutura', 'explodida', 'projeto-areas', 'projeto-numeros',
                 'projeto-imagens', 'projeto-conclusao']
 
 # ---------------- bibliografia completa (caderno p. 121-124) ----------------

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Imagens novas: os renders do modelo finalizado (caderno p.115-117 e prancha 01), a perspectiva aérea nordeste,
-a perspectiva cortada "Estrutura e conforto" (BPCL_17), os dois mapas de localização do quadro 06 da prancha 01
+os dois mapas de localização do quadro 06 da prancha 01
 e as plantas de iluminação dos níveis +18,00 a +34,50 (BPCL_27 a BPCL_31).
 Uso: python3 prep/imagens_extra.py [pasta]   (pasta com renders/, ilum/ e prancha01.jpg; por padrão figuras_do_caderno/extra, fora do repositório)
 Acrescenta as figuras ao build/img.json sem refazer as que já existem."""
@@ -27,8 +27,7 @@ for chave, arq, larg in (('render_sudeste', 'vista_sudeste.jpg', 1800),     # BP
                          ('render_aerea_se', 'aerea_sudeste.png', 1491),    # BPCL_24, V3
                          ('render_via_alta', 'chegada_via_alta.png', 1491), # BPCL_25, V4
                          ('render_leitura', 'sala_leitura.png', 1491),      # BPCL_26, V5
-                         ('render_noite', 'noite_vale.png', 1491),          # V6, hora azul
-                         ('conforto', 'conforto.png', 2400)):               # BPCL_17, estrutura e conforto
+                         ('render_noite', 'noite_vale.png', 1491)):         # V6, hora azul
     grava(chave, Image.open(O + 'renders/' + arq).convert('RGB'), larg)
 # localização (quadro 06 da prancha 01): o município com o Campo Limpo e a ortofoto do terreno, sem as legendas de baixo
 p1 = Image.open(O + 'prancha01.jpg').convert('RGB')

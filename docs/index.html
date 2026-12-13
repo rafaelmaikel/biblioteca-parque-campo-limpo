@@ -35,7 +35,7 @@
   --ocre: #D9962B;
   --f-titulo: "Poppins", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   --f-texto: "Poppins", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
-  --painel-l: clamp(340px, 48vw, 1000px);
+  --painel-l: clamp(340px, 52vw, 1100px);
   --sombra: 0 1px 2px rgba(32, 36, 43, .08), 0 8px 28px rgba(32, 36, 43, .10);
   --veu: 241 238 232;
   color-scheme: light;
@@ -371,9 +371,10 @@ button.rot-niv:hover, button.rot-niv:focus-visible { border-color: var(--azul); 
   overscroll-behavior: contain; border-top: 1px solid var(--linha); border-bottom: 1px solid var(--linha);
 }
 .painel[data-tipo="texto"] .p-abas { padding-bottom: 14px; }
-.t-corpo { max-width: 680px; padding-top: 14px; }
+.t-corpo { max-width: 1040px; padding-top: 14px; }      /* o texto fica numa coluna de leitura; figuras, tabelas e gráficos usam a largura toda da folha */
 .app.cheio .t-corpo { max-width: 780px; margin: 0 auto; }
-.t-corpo > p { max-width: none; }
+.t-corpo > p, .t-corpo > h3, .t-corpo > .nota, .t-corpo > .fonte, .t-corpo > .t-lista, .t-corpo > .t-cit, .t-corpo > .t-ficha, .t-corpo > .t-refs, .t-corpo > .t-perc, .t-corpo > .t-ir { max-width: 680px; }
+.t-corpo > .t-sobre { max-width: 540px; }
 .t-corpo > p + p { margin-top: .8em; }
 .t-corpo h3 { font-family: var(--f-titulo); font-size: 15px; font-weight: 600; color: var(--azul); margin: 1.8em 0 .5em; }
 .t-corpo .forte { font-weight: 600; color: var(--tinta); }
@@ -387,7 +388,7 @@ button.rot-niv:hover, button.rot-niv:focus-visible { border-color: var(--azul); 
 .t-rampa { display: block; height: 7px; border-radius: 2px; margin: 8px 0 3px; box-shadow: inset 0 0 0 1px rgba(32, 36, 43, .16); }
 .t-esc { display: flex; justify-content: space-between; font-size: 10.5px; font-variant-numeric: tabular-nums; }
 .t-mapas .t-nota { grid-column: 1 / -1; font-size: 11.5px; color: #8A8D93; margin: 4px 0 0; }
-.t-passos { list-style: none; margin: 1em 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 20px 16px; counter-reset: passo; }
+.t-passos { list-style: none; margin: 1em 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 20px 16px; counter-reset: passo; }
 .t-passos li { counter-increment: passo; min-width: 0; }
 .t-passos img { border: 1px solid var(--linha); border-radius: 3px; }
 .t-passos h4 { margin: 10px 0 3px; font-size: 13px; font-weight: 600; line-height: 1.25; color: var(--tinta); display: flex; align-items: baseline; gap: 9px; }
@@ -650,10 +651,13 @@ button.rot-niv:hover, button.rot-niv:focus-visible { border-color: var(--azul); 
 .t-lista li { padding: 2px 0; }
 .t-lista li::marker { color: var(--terracota); font-weight: 600; }
 .t-lista b { color: var(--tinta); font-weight: 600; }
-.t-fotos { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin: 1em 0 .4em; }
+.t-fotos { display: flex; gap: 16px; margin: 1.2em 0 .4em; align-items: flex-start; }
 .t-fotos figure { margin: 0; min-width: 0; }
 .t-fotos img { display: block; width: 100%; height: auto; border: 1px solid var(--linha); }
-.t-galeria { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 18px 14px; margin: 1em 0 .4em; }
+.t-galeria { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 16px; margin: 1.2em 0 .4em; }
+.t-galeria figure:first-child { grid-column: 1 / -1; }
+.t-galeria figure:first-child .t-amplia { aspect-ratio: auto; }
+.t-galeria figure:first-child .t-amplia img { height: auto; }
 .t-galeria figure { margin: 0; min-width: 0; }
 .t-galeria .t-amplia { aspect-ratio: 3 / 2; }
 .t-galeria .t-amplia img { width: 100%; height: 100%; object-fit: cover; }
@@ -699,12 +703,17 @@ button.rot-niv:hover, button.rot-niv:focus-visible { border-color: var(--azul); 
 .t-perc ol button:hover b { border-bottom-color: var(--azul); color: var(--azul); }
 .t-perc .capa-ir { padding: 10px 18px; font-size: 13px; }
 /* ambientes do nível, abaixo da planta */
-.amb-tit { margin: 14px 0 6px; font-size: 12px; font-weight: 600; color: var(--tinta); }
+.amb-d { margin: 10px 0 4px; border-top: 1px solid var(--linha); border-bottom: 1px solid var(--linha); }
+.amb-tit { display: flex; align-items: baseline; gap: 10px; padding: 8px 0; font-size: 12px; font-weight: 600; color: var(--tinta); cursor: pointer; list-style: none; }
+.amb-tit::-webkit-details-marker { display: none; }
+.amb-tit::before { content: ""; width: 6px; height: 6px; border-right: 1.5px solid var(--tinta-2); border-bottom: 1.5px solid var(--tinta-2); transform: rotate(-45deg); align-self: center; transition: transform .2s; }
+.amb-d[open] .amb-tit::before { transform: rotate(45deg); }
+.amb-tit span { font-weight: 400; color: var(--tinta-2); font-variant-numeric: tabular-nums; }
 .amb { list-style: none; margin: 0; padding: 0; columns: 2 220px; column-gap: 22px; font-size: 12px; }
 .amb li { display: flex; align-items: center; gap: 8px; padding: 2px 0; break-inside: avoid; }
 .amb li span { flex: 1; min-width: 0; }
 .amb li b { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--tinta-2); }
-.amb-nota { margin: 8px 0 12px; font-size: 11.5px; color: #8A8D93; }
+.amb-nota { margin: 8px 0 10px; font-size: 11.5px; color: #8A8D93; }
 
 /* ---------- controles do corte deslizante e do estudo solar ---------- */
 .ctl { background: rgba(255, 255, 255, .94); border: 1px solid var(--linha); border-radius: 10px; padding: 10px 12px; box-shadow: var(--sombra); width: min(400px, calc(100vw - 32px)); display: grid; gap: 8px; }
@@ -719,8 +728,6 @@ button.rot-niv:hover, button.rot-niv:focus-visible { border-color: var(--azul); 
 .ctl select { font: inherit; font-size: 12px; padding: 5px 8px; border: 1px solid var(--linha); border-radius: 6px; background: #fff; color: var(--tinta); flex: 1; min-width: 0; }
 .ctl-nota { font-size: 10.5px; line-height: 1.45; color: #8A8D93; margin: 0; }
 .ctl-marcas #cu-marcas { display: flex; flex-wrap: wrap; gap: 4px; }
-.leg-conf li > b { width: auto; flex: none; }
-.leg-conf li > span { color: var(--tinta-2); }
 
 /* ---------- roteiro (percurso e apresentação) ---------- */
 .hud { position: absolute; left: 28px; bottom: 22px; z-index: 45; width: min(460px, calc(100vw - 56px)); background: rgba(255, 255, 255, .96); border: 1px solid var(--linha); border-radius: 12px; box-shadow: var(--sombra); padding: 14px 16px 12px; display: grid; gap: 10px; }
@@ -753,6 +760,10 @@ button.rot-niv:hover, button.rot-niv:focus-visible { border-color: var(--azul); 
 .cx-fechar { top: 14px; right: 14px; }
 .cx-ant, .cx-prox { top: 50%; margin-top: -20px; width: 40px; height: 40px; }
 .cx-ant { left: 16px; } .cx-prox { right: 16px; }
+.caixa img { cursor: zoom-in; }
+.caixa.zoom figure { display: block; overflow: auto; pointer-events: auto; padding: 56px 24px 24px; text-align: center; }
+.caixa.zoom img { max-width: none; max-height: none; cursor: zoom-out; }
+.caixa.zoom figcaption { display: none; }
 
 @media (max-width: 820px) and (max-aspect-ratio: 1/1) {
   .ctl { width: auto; align-self: stretch; padding: 8px 10px; }
@@ -765,13 +776,18 @@ button.rot-niv:hover, button.rot-niv:focus-visible { border-color: var(--azul); 
   .a-l { grid-template-columns: 54px 1fr 76px; gap: 8px; }
   .caixa figure { padding: 52px 12px 16px; }
   .cx-ant, .cx-prox { top: auto; bottom: 12px; }
-  .t-galeria { grid-template-columns: 1fr 1fr; gap: 12px 10px; }
+  .t-galeria { gap: 12px 10px; }
+  .t-fotos { flex-wrap: wrap; }
+  .t-fotos figure { flex: 1 1 100% !important; }
+  .t-passos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-height: 520px) and (min-aspect-ratio: 1001/1000) {
   .hud { bottom: 10px; padding: 9px 12px; gap: 6px; }
   .hud-x { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .t-amplia img, .recado { transition: none; } }
+.t-mapas .t-amplia img, .t-passos .t-amplia img, .t-fotos .t-amplia img { border: 0; border-radius: 0; }
+.t-sobre .lk { font-size: 11.5px; }
 
 </style>
 </head>
@@ -788,7 +804,7 @@ button.rot-niv:hover, button.rot-niv:focus-visible { border-color: var(--azul); 
       <p class="autor">Rafael Gomes Cardim Maikel</p>
       <nav class="menu" id="menu" aria-label="Seções do site">
         <button class="mi" id="mi-inicio" type="button" title="Abertura do site">Início</button>
-        <button class="mi" id="bt-projeto" type="button" aria-expanded="false" aria-controls="painel" title="Motivação, terreno, partido, estrutura, conforto, áreas e conclusão">O projeto</button>
+        <button class="mi" id="bt-projeto" type="button" aria-expanded="false" aria-controls="painel" title="Motivação, terreno, partido, estrutura, áreas e conclusão">O projeto</button>
         <button class="mi" id="mi-referencias" type="button" aria-expanded="false" aria-controls="painel" title="León de Greiff, Fernando Botero e Biblioteca de São Paulo">Referências</button>
         <button class="mi" id="mi-modelo" type="button" title="O volume em 3D e os 17 pontos">Modelo</button>
         <button class="mi" id="mi-creditos" type="button" aria-expanded="false" aria-controls="painel" title="Ficha técnica, dedicatória e bibliografia">Créditos</button>
@@ -847,7 +863,6 @@ button.rot-niv:hover, button.rot-niv:focus-visible { border-color: var(--azul); 
         <button class="chip" type="button" id="ch-mobiliario" aria-pressed="false">Mobiliário</button>
         <button class="chip" type="button" id="ch-luz" aria-pressed="false">Iluminação</button>
         <button class="chip" type="button" id="ch-paisagismo" aria-pressed="false">Paisagismo</button>
-        <button class="chip" type="button" id="ch-conforto" aria-pressed="false" title="Ar quente, luz natural, água da chuva e ventilação cruzada">Conforto</button>
         <button class="chip" type="button" id="ch-corte" aria-pressed="false" aria-controls="corte-ctl" title="Um plano de corte que você arrasta pelo volume">Corte</button>
         <button class="chip" type="button" id="ch-sol" aria-pressed="false" aria-controls="sol-ctl" title="O sol no Campo Limpo, por dia e hora">Sol</button>
       </div>

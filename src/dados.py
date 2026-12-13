@@ -190,7 +190,6 @@ PROJETO = {
              {'t': 'ir', 'itens': [['estrutura', 'Esqueleto estrutural'], ['balanco', 'Balanço leste'], ['d3', 'Implúvio e lanternim'], ['d4', 'Vidro U e janela maxim-ar']]},
              {'t': 'fonte', 'x': 'Do caderno: Esqueleto estrutural; Iluminação; Conclusões.'},
          ]},
-        ES.CONFORTO,
         ES.AREAS,
         {'id': 'numeros', 'rot': 'Números', 'titulo': 'O projeto em números',
          'sub': 'medidas tiradas do modelo do Revit',
