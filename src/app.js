@@ -1309,7 +1309,7 @@
     var tx = $('#p-texto'); tx.innerHTML = h; tx.scrollTop = 0;
     tx.querySelectorAll('[data-ir]').forEach(function (b) { b.addEventListener('click', function () { abrir(b.dataset.ir); }); });
     visor.classList.remove('pronto');
-    VZ.imagem(f.img, info.w, info.h);
+    VZ.imagem(null, info.w, info.h);      // no painel fica a figura do caderno; a versão da prancha abre na tela cheia
     img.alt = (f.titulo || p.titulo) + (p.tipo === 'planta' ? ', planta do nível' : '');
     var src = (window.BPCL_IMG && window.BPCL_IMG[f.img]) || info.src, chave = p.id + '/' + S.folha;
     img.dataset.chave = chave;
@@ -1437,9 +1437,11 @@
   function poeCaixa(i) {
     if (!CX.itens || !CX.itens.length) return;
     var n = CX.itens.length; CX.i = ((i % n) + n) % n;
-    var q = CX.itens[CX.i], info = D.img[q.img], im = $('#cx-img');
-    CX.z.imagem(q.img, info.w, info.h);
-    im.src = (window.BPCL_IMG && window.BPCL_IMG[q.img]) || info.src; im.alt = q.alt || '';
+    var q = CX.itens[CX.i], info = D.img[q.img], im = $('#cx-img'), hq = info.hq;
+    // com versão da prancha A1, a tela cheia mostra o recorte da prancha (abertura leve + ladrilhos ao aproximar)
+    if (hq) { CX.z.imagem(q.img, hq.bw, hq.bh); im.src = 'img/hq/' + q.img + '/base.webp'; }
+    else { CX.z.imagem(null, info.w, info.h); im.src = (window.BPCL_IMG && window.BPCL_IMG[q.img]) || info.src; }
+    im.alt = q.alt || ''; $('#cx-hq').hidden = !hq;
     $('#cx-leg').innerHTML = (q.tit ? '<b>' + esc(q.tit) + '</b> ' : '') + esc(q.leg || '');
     $('#cx-conta').textContent = n > 1 ? (CX.i + 1) + ' / ' + n : '';
     $('#cx-ant').hidden = $('#cx-prox').hidden = n < 2;
@@ -1646,11 +1648,7 @@
         if (!t.dentro) { if (v.ajustado) fechaCaixa(); return; }
         if (v.s >= v.max * .98) CX.z.ajusta(); else CX.z.zoomEm(t.cx, t.cy, 2.5);
       },
-      aoMudar: function (v) {
-        var dpr = Math.min(window.devicePixelRatio || 1, 2);
-        $('#cx-hq').hidden = !(CX.z && CX.z.hq.tem() && v.s * v.iw * dpr > v.iw * 1.1);
-        $('#cx-palco').style.cursor = v.s >= v.max * .98 ? 'zoom-out' : '';
-      }
+      aoMudar: function (v) { $('#cx-palco').style.cursor = v.s >= v.max * .98 ? 'zoom-out' : ''; }
     });
     $('#cx-mais').addEventListener('click', function () { CX.z.zoomCentro(1.6); });
     $('#cx-menos').addEventListener('click', function () { CX.z.zoomCentro(1 / 1.6); });

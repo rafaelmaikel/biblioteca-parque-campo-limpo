@@ -50,7 +50,7 @@ def main():
         hq = json.load(open(hq_p))
         for k, v in hq.items():
             if k in d['img']:
-                d['img'][k]['hq'] = {'w': v['w'], 'h': v['h'], 't': v['t'], 'n': v['n']}
+                d['img'][k]['hq'] = {x: v[x] for x in ('w', 'h', 't', 'n', 'bw', 'bh')}
                 shutil.copytree(os.path.join(R, 'build/hq', k), W + '/img/hq/' + k)
     open(W + '/dados.js', 'w', encoding='utf-8').write('window.BPCL_DADOS = ' + json.dumps(d, ensure_ascii=False, separators=(',', ':')) + ';\n')
     open(W + '/modelo.js', 'w', encoding='utf-8').write('/* volume tirado do modelo do Revit (binário gzip em base64) */\nwindow.BPCL_MODELO = "' + modelo_b64 + '";\n')
