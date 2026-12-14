@@ -128,7 +128,7 @@
       </div>
     </header>
     <div class="p-abas" id="p-abas" role="tablist"></div>
-    <div class="visor" id="visor" tabindex="0" aria-label="Prancha. Arraste para mover e role para ampliar.">
+    <div class="visor" id="visor" tabindex="0" aria-label="Prancha. Toque para abrir em tela cheia, em alta resolução; arraste para mover e role para ampliar." title="Clique para abrir em tela cheia">
       <img id="v-img" alt="" draggable="false">
       <p class="v-espera" id="v-espera">Abrindo a prancha…</p>
       <div class="v-ctl" role="group" aria-label="Zoom da prancha">
@@ -158,10 +158,16 @@
   <p class="recado" id="recado" role="status"></p>
 
   <dialog class="caixa" id="caixa" aria-label="Imagem ampliada">
-    <figure>
-      <img id="cx-img" alt="">
-      <figcaption><span id="cx-leg"></span> <span class="cx-conta" id="cx-conta"></span></figcaption>
-    </figure>
+    <div class="cx-palco" id="cx-palco" tabindex="0" aria-label="Imagem ampliada. Arraste para mover; role, belisque ou toque para aproximar.">
+      <img id="cx-img" alt="" draggable="false">
+    </div>
+    <p class="cx-leg"><span id="cx-leg"></span> <span class="cx-conta" id="cx-conta"></span></p>
+    <p class="cx-hq" id="cx-hq" hidden>Alta resolução, direto da prancha A1</p>
+    <div class="v-ctl cx-ctl" role="group" aria-label="Zoom da imagem">
+      <button class="bt bt-ico" type="button" id="cx-menos" title="Afastar (−)" aria-label="Afastar"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10"/></svg></button>
+      <button class="bt bt-ico" type="button" id="cx-mais" title="Aproximar (+)" aria-label="Aproximar"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M8 3v10"/></svg></button>
+      <button class="bt bt-txt" type="button" id="cx-ajusta" title="Ajustar à tela (0)">ajustar</button>
+    </div>
     <button class="bt bt-ico cx-fechar" type="button" id="cx-fechar" title="Fechar (Esc)" aria-label="Fechar"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg></button>
     <button class="bt bt-ico cx-ant" type="button" id="cx-ant" aria-label="Imagem anterior"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg></button>
     <button class="bt bt-ico cx-prox" type="button" id="cx-prox" aria-label="Próxima imagem"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg></button>

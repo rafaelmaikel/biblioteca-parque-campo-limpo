@@ -13,7 +13,8 @@ def b64(p):
     return base64.b64encode(le(p, 'rb')).decode('ascii')
 
 def main():
-    subprocess.run(['npx', 'esbuild', 'src/vendor.entry.js', '--bundle', '--format=iife', '--global-name=THREE', '--minify', '--target=es2019',
+    if '--sem-esbuild' not in sys.argv:
+      subprocess.run(['npx', 'esbuild', 'src/vendor.entry.js', '--bundle', '--format=iife', '--global-name=THREE', '--minify', '--target=es2019',
                     '--outfile=build/three.bpcl.js', '--log-level=warning'], cwd=R, check=True)
     img_man = json.load(open(os.path.join(R, 'build/img.json')))
     tpl = le('src/index.tpl.html'); css = le('src/estilo.css'); app = le('src/app.js'); three = le('build/three.bpcl.js')
@@ -43,6 +44,14 @@ def main():
     os.makedirs(W + '/img')
     for k in img_man: shutil.copy(os.path.join(R, 'build/img', k + '.webp'), W + '/img/' + k + '.webp')
     d = DD.dados(img_man, lambda k: 'img/%s.webp' % k)
+    # versões em alta resolução, recortadas das pranchas A1 (prep/imagens_hq.py): pirâmides de ladrilhos só para a versão web
+    hq_p = os.path.join(R, 'build/hq.json')
+    if os.path.exists(hq_p):
+        hq = json.load(open(hq_p))
+        for k, v in hq.items():
+            if k in d['img']:
+                d['img'][k]['hq'] = {'w': v['w'], 'h': v['h'], 't': v['t'], 'n': v['n']}
+                shutil.copytree(os.path.join(R, 'build/hq', k), W + '/img/hq/' + k)
     open(W + '/dados.js', 'w', encoding='utf-8').write('window.BPCL_DADOS = ' + json.dumps(d, ensure_ascii=False, separators=(',', ':')) + ';\n')
     open(W + '/modelo.js', 'w', encoding='utf-8').write('/* volume tirado do modelo do Revit (binário gzip em base64) */\nwindow.BPCL_MODELO = "' + modelo_b64 + '";\n')
     open(W + '/extras.js', 'w', encoding='utf-8').write('/* camadas opcionais: mobiliário e grupos de plantio (binário gzip em base64) */\nwindow.BPCL_EXTRAS = "' + extras_b64 + '";\nwindow.dispatchEvent(new Event("bpcl-extras"));\n')
