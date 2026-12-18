@@ -240,7 +240,7 @@ PERCURSO = {'t': 'percurso', 'tit': 'Da via alta ao vale, a pé', 'passos': [
     'nota': 'A câmera passa pelos patamares na ordem de quem desce a pé; as vistas são aproximadas.'}
 
 # sequência do modo apresentação (endereços do site)
-APRESENTACAO = ['', 'projeto-motivacao', 'projeto-terreno', 'estudos-visao', 'estudos-leon', 'estudos-botero', 'estudos-bsp',
+APRESENTACAO = ['', 'projeto-motivacao', 'projeto-aptidao', 'projeto-terreno', 'estudos-visao', 'estudos-leon', 'estudos-botero', 'estudos-bsp',
                 'projeto-partido', 'planta-15', 'planta-18', 'planta-22', 'planta-26', 'planta-30', 'planta-34', 'corte-aa', 'corte-bb',
                 'd1', 'd2', 'd3', 'd4', 'projeto-estrutura', 'explodida', 'projeto-areas', 'projeto-numeros',
                 'projeto-imagens', 'projeto-conclusao']

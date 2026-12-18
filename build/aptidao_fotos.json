@@ -1,0 +1,76 @@
+{
+ "areas": [
+  {
+   "img": null,
+   "nome": "Campo Limpo",
+   "fig": 23,
+   "r": [
+    6116.74,
+    32085.81,
+    6347.72,
+    32434.26
+   ],
+   "coincidencia": 0.9971
+  },
+  {
+   "img": "apt_area_2",
+   "nome": "Jardim São Luiz",
+   "fig": 24,
+   "r": [
+    9894.5,
+    34504.3,
+    10071.91,
+    34771.95
+   ],
+   "coincidencia": 0.9957
+  },
+  {
+   "img": "apt_area_3",
+   "nome": "Ermelino Matarazzo",
+   "fig": 25,
+   "r": [
+    36361.72,
+    15051.81,
+    36522.35,
+    15294.02
+   ],
+   "coincidencia": 0.9969
+  },
+  {
+   "img": "apt_area_4",
+   "nome": "Jardim Ângela",
+   "fig": 26,
+   "r": [
+    6031.55,
+    35517.59,
+    6146.61,
+    35691.1
+   ],
+   "coincidencia": 0.9966
+  },
+  {
+   "img": "apt_area_5",
+   "nome": "Capão Redondo",
+   "fig": 27,
+   "r": [
+    4155.04,
+    36926.91,
+    4297.7,
+    37142.12
+   ],
+   "coincidencia": 0.9951
+  }
+ ],
+ "terreno": {
+  "img": "apt_terreno",
+  "nome": "Campo Limpo",
+  "fig": 28,
+  "r": [
+   5885.31,
+   31969.61,
+   6571.31,
+   32655.91
+  ],
+  "coincidencia": 0.9969
+ }
+}

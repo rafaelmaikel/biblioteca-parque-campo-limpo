@@ -18,15 +18,27 @@ def vista(alvo, az, el, raio):
     return {'alvo': alvo, 'az': az, 'el': el, 'raio': raio}
 
 
-V_PLANTA = lambda cota: vista([106, 150, cota], 180, 58, 67)
+# As plantas abrem no volume vistas de cima, com o norte para cima, no mesmo enquadramento da prancha ao lado: o quadro é o retângulo
+# que a planta do caderno mostra, medido nas pranchas (escala de 29,16 px/m em 4.200 px de largura; x de 47,08 a 146,98 em todas;
+# y de 86,52 a 181,49 do +18,00 ao +34,50 e de 127,02 a 221,97 no +15,00, que desce até o auditório, ao norte).
+QUADRO = {'+15,00': [47.08, 127.02, 146.98, 221.97]}
+QUADRO_PADRAO = [47.08, 86.52, 146.98, 181.49]
+
+
+def V_PLANTA(cota, q):
+    # caixa: meia largura e meia altura do quadro; a câmera se afasta até ele caber na área livre (el. 89: o topo exato não tem norte)
+    return {'alvo': [round((q[0] + q[2]) / 2, 2), round((q[1] + q[3]) / 2, 2), cota], 'az': 180, 'el': 89, 'raio': 70,
+            'caixa': [round((q[2] - q[0]) / 2, 2), round((q[3] - q[1]) / 2, 2)]}
+
+
 CORTE_AA = {'eixo': 'y', 'valor': 138.0}        # tira o que fica ao sul; olha para o norte
 CORTE_BB = {'eixo': 'x', 'valor': 120.0}        # tira o que fica a leste; olha para o oeste
 
 
 def planta(pid, nivel, cota, corte_z, ancora, img):
-    n = NIV[nivel]
+    n = NIV[nivel]; q = QUADRO.get(nivel, QUADRO_PADRAO)
     return {'id': pid, 'tipo': 'planta', 'rot': nivel, 'nome': n['rot'], 'titulo': nivel, 'sub': n['sub'], 'cota': cota,
-            'ancoras': [ancora], 'corte': {'eixo': 'z', 'valor': corte_z}, 'vista': V_PLANTA(cota), 'eixos': corte_z,
+            'ancoras': [ancora], 'corte': {'eixo': 'z', 'valor': corte_z}, 'vista': V_PLANTA(cota, q), 'quadro': q, 'eixos': corte_z,
             'folhas': [{'img': img, 'rot': 'Planta', 'nota': 'Planta do nível, com os ambientes numerados e as áreas medidas no modelo.',
                         'ambientes': ES.ambientes_do_nivel(nivel)}] + ([ES.folha_ilum(nivel, 'ilum_' + pid[-2:])] if nivel in ES.ILUM else [])}
 
@@ -114,11 +126,69 @@ TOPO = vista([100, 146, 25], 180, 89, 80)
 
 
 # ---------------- aba "O projeto": os textos do caderno, resumidos para a tela ----------------
-# Tudo aqui vem do caderno (Conceito, Justificativa, A geografia do valor da terra, Recorte urbano, Por que um CA mais baixo,
+# Tudo aqui vem do caderno (Conceito, Justificativa, A geografia do valor da terra, Aptidão fundiário-zonística, Critério de aptidão
+# dos terrenos a partir do zoneamento urbano, Recorte urbano, Por que um CA mais baixo,
 # Partido e acessos, Implantação e circulação em seis passos, Esqueleto estrutural, Iluminação, Áreas do projeto e Conclusões)
 # e do quadro 06 da prancha A1 (Localização: os espaços luminosos e opacos). Nenhum número é novo.
 RAMPA_VALOR = ['#18384C', '#226475', '#3F94A0', '#73C8CC', '#AED6A2', '#EDDD69', '#F2AC3C', '#E97024', '#D62A1E']
 RAMPA_CULTURA = ['#FFFFFF', '#DAE8F5', '#C3DAEE', '#A0C8E5', '#71B1D8', '#539ACB', '#3683BF', '#1B62A4', '#124988', '#08306B']
+
+# Mapa de aptidão (folha "Aptidão"): as cores são as das Figuras 22 a 28 do caderno; os textos resumem as seções "Aptidão
+# fundiário-zonística" e "Critério de aptidão dos terrenos a partir do zoneamento urbano". Os números (10.170, 836, 3.758, 5.000 m²,
+# 24.865 m², 19.568 m²) são os do caderno: o site não escreve contagem, área nem distrito tirados dos arquivos (ver prep/aptidao.py).
+# lotes: altíssima, alta, demais aptos e, no primeiro passo, todos na mesma cor | zonas (z_): os mesmos tons, mais claros, porque são manchas grandes
+APT_COR = {'altissima': '#0E2B4A', 'alta': '#2C6E99', 'cond': '#A5CFE8', 'neutro': '#7C8794', 'marca': '#BE503A',
+           'z_altissima': '#1F3F66', 'z_alta': '#6FA3C4', 'z_cond': '#CFE2EE', 'z_resid': '#D8CDBF'}
+LEG_LOTES = [['altissima', 'Altíssima aptidão', ''], ['alta', 'Alta aptidão', ''], ['cond', 'Demais lotes aptos', 'aptidão condicionada']]
+LEG_CURTA = [['altissima', 'Altíssima', ''], ['alta', 'Alta', ''], ['cond', 'Demais aptos', '']]      # depois do terceiro passo, a legenda já foi lida por extenso
+APT_PASSOS = [
+    {'id': 'lotes', 'rot': 'Lotes', 'tit': 'Lotes com 5.000 m² ou mais',
+     'x': ['Entre todos os lotes de São Paulo, quais têm tamanho suficiente e zoneamento compatível para receber uma biblioteca-parque?',
+           'O primeiro critério é a dimensão: 5.000 m² é a área mínima para viabilizar uma biblioteca-parque de pequeno porte.'],
+     'leg': [['neutro', 'Lotes com 5.000 m² ou mais', '']],
+     'alt': 'Mapa do município de São Paulo com os lotes de 5.000 m² ou mais, todos na mesma cor.'},
+    {'id': 'zonas', 'rot': 'Zoneamento', 'tit': 'Zonas por grau de aptidão',
+     'x': ['O segundo critério é o zoneamento municipal: cada zona recebeu um grau de aptidão, pela compatibilidade legal com equipamentos públicos e pela vocação territorial da área.'],
+     'leg': [['z_altissima', 'Altíssima aptidão', 'zonas de interesse social: ZMISa, ZMIS, ZEIS-3, ZEIS-2 e ZC-ZEIS'],
+             ['z_alta', 'Alta aptidão', 'zonas de centralidade, mobilidade e intensificação da ocupação: ZM, ZEUPa, ZEUP, ZEUa, ZEU, ZEMP, ZEM, ZCa e ZC'],
+             ['z_cond', 'Aptidão condicionada', 'o uso é possível, mas depende de análises complementares'],
+             ['z_resid', 'Zonas estritamente residenciais', 'ficaram fora da análise']],
+     'det': 1,
+     'alt': 'Mapa do município de São Paulo com o zoneamento pintado por grau de aptidão: altíssima, alta, condicionada e zonas estritamente residenciais.'},
+    {'id': 'aptidao', 'rot': 'Aptidão', 'tit': 'O cruzamento: a aptidão de cada lote',
+     'x': ['Cada lote recebe a aptidão da zona em que está. Os lotes aptos se concentram em áreas periféricas, como o noroeste, a zona leste, a zona sul e alguns pontos da zona norte; o Centro Expandido tem baixa oferta de terrenos adequados.'],
+     'num': [['10.170', 'lotes compatíveis'], ['836', 'de altíssima aptidão'], ['3.758', 'de alta aptidão']],
+     'leg': LEG_LOTES,
+     'alt': 'Mapa do município de São Paulo com os lotes aptos pintados por aptidão: altíssima em azul-marinho, alta em azul médio e os demais em azul-claro. Os lotes se concentram na periferia.'},
+    {'id': 'areas', 'rot': 'Cinco áreas', 'tit': 'Cinco áreas escolhidas',
+     'x': ['Há lotes aptos onde a biblioteca-parque pode ter mais impacto, o que torna viável uma rede sem grandes desapropriações. Do mapa saíram cinco áreas, todas em lotes de altíssima aptidão.'],
+     'areas': 1, 'leg': [['marca', 'Área escolhida', '']] + LEG_CURTA,
+     'alt': 'Mapa do município de São Paulo com as cinco áreas escolhidas marcadas: Campo Limpo, Jardim São Luiz, Ermelino Matarazzo, Jardim Ângela e Capão Redondo.'},
+    {'id': 'terreno', 'rot': 'Terreno', 'tit': 'Campo Limpo, ZEIS-2',
+     'x': ['O projeto se desenvolve na área do Campo Limpo: um lote de 24.865 m² em ZEIS-2, zona de altíssima aptidão, do qual o projeto ocupa 19.568 m².',
+           'A ZEIS-2 reúne glebas e lotes vazios ou subutilizados em área com infraestrutura urbana. Ali, o equipamento público complementa a política habitacional.'],
+     'leg': [['marca', 'Lote do projeto', '']] + LEG_CURTA,
+     'ir': [['projeto-terreno', 'O terreno']],
+     'alt': 'Foto aérea do Campo Limpo com o lote do projeto em azul-marinho, como na Figura 28 do caderno.'},
+]
+
+
+# As fotos aéreas das áreas escolhidas são as das Figuras 24 a 28 do caderno, que o autor montou no QGIS sobre a camada "Google Satellite":
+# o crédito vai escrito no próprio mapa, junto da foto, como o Google pede. COM_FOTOS = False (ou "python3 build.py --sem-fotos") monta o
+# site sem elas; o mapa fica só com os lotes.
+COM_FOTOS = True
+CREDITO_FOTOS = 'Foto aérea: © Google'
+
+
+def aptidao_bloco():
+    fotos = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'build', 'aptidao_fotos.json'), encoding='utf-8'))
+    nomes = ['Campo Limpo', 'Jardim São Luiz', 'Ermelino Matarazzo', 'Jardim Ângela', 'Capão Redondo']      # como nas Figuras 23 a 27 do caderno
+    assert [a['nome'] for a in fotos['areas']] == nomes, fotos['areas']
+    # cada área leva a foto aérea da sua figura, posta no mapa (r: retângulo em metros); a do Campo Limpo é a da Figura 28, mais larga
+    return {'t': 'aptidao', 'cores': APT_COR, 'passos': APT_PASSOS, 'credito': CREDITO_FOTOS if COM_FOTOS else '',
+            'areas': [{'img': a['img'] if COM_FOTOS else None, 'nome': a['nome'], 'r': a['r']} for a in fotos['areas']],
+            'terreno': {'img': fotos['terreno']['img'] if COM_FOTOS else None, 'r': fotos['terreno']['r']}}
+
 
 PROJETO = {
     'id': 'projeto', 'tipo': 'texto', 'rot': 'O projeto', 'nome': 'O projeto', 'titulo': 'O projeto', 'sub': '', 'entorno': True,
@@ -141,8 +211,13 @@ PROJETO = {
              {'t': 'p', 'x': 'Lidos lado a lado, os dois mapas desenham essa geografia em São Paulo: valores altos e muitos equipamentos culturais no centro expandido; valores baixos e oferta cultural rarefeita na franja, onde está o Campo Limpo.'},
              {'t': 'p', 'x': 'É nesses espaços opacos, e não no centro, que a biblioteca-parque se propõe.', 'forte': 1},
              {'t': 'p', 'x': 'A escolha do lugar cruzou quatro camadas: a distribuição histórica das bibliotecas, a população e a renda do Censo de 2022, o valor da terra pelo ITBI e os lotes com mais de 5.000 m², classificados pelo zoneamento.'},
+             {'t': 'ir', 'itens': [['projeto-aptidao', 'Mapa de aptidão']]},
              {'t': 'fonte', 'x': 'Do caderno: Conceito, Justificativa e A geografia do valor da terra. Mapas elaborados pelo autor, como no quadro 06 da prancha A1. SANTOS, Milton. A natureza do espaço: técnica e tempo, razão e emoção. 4. ed. São Paulo: Edusp, 2002.'},
          ]},
+        {'id': 'aptidao', 'rot': 'Aptidão', 'titulo': 'Mapa de aptidão',
+         'sub': 'os lotes de São Paulo cruzados com o zoneamento',
+         'vista': vista([100, 150, 20], 180, 89, 150),
+         'blocos': []},      # preenchidos em dados(): o mapa e a fonte dependem de COM_FOTOS
         {'id': 'terreno', 'rot': 'Terreno', 'titulo': 'O terreno',
          'sub': 'uma encosta de 16 m em ZEIS-2, entre a via alta e o vale',
          'vista': vista([100, 150, 20], 180, 64, 150),
@@ -310,7 +385,20 @@ def camadas():
     }
 
 
+FONTE_APT = ('Do caderno: Aptidão fundiário-zonística; Critério de aptidão dos terrenos a partir do zoneamento urbano; Figuras 22 a 28. '
+             'Dados do GeoSampa tratados com GeoPandas (Python) e QGIS; elaborado pelo autor.%s Mapa redesenhado para a tela, com o zoneamento em manchas, na escala da cidade.')
+
+
 def dados(img_man, img_src):
+    # folha do mapa de aptidão; sem as fotos aéreas, elas também saem da lista de figuras e do texto alternativo do último passo
+    if not COM_FOTOS:
+        img_man = {k: v for k, v in img_man.items() if not k.startswith('apt_')}
+    fa = next(f for f in PROJETO['folhas'] if f['id'] == 'aptidao')
+    fa['blocos'] = [aptidao_bloco(), {'t': 'fonte', 'x': FONTE_APT % (' Fotos aéreas das Figuras 24 a 28: © Google.' if COM_FOTOS else '')}]
+    for ps in fa['blocos'][0]['passos']:
+        if ps['id'] == 'terreno':
+            ps['alt'] = ('Foto aérea do Campo Limpo com o lote do projeto em azul-marinho, como na Figura 28 do caderno.' if COM_FOTOS
+                         else 'Mapa do Campo Limpo, de perto, com o lote do projeto em azul-marinho e os lotes vizinhos.')
     imgs = {k: {'w': v['w'], 'h': v['h'], 'src': img_src(k)} for k, v in img_man.items()}
     ids = {p['id'] for p in PONTOS}
     docs = [PROJETO, ES.REFERENCIAS, CREDITOS]
@@ -329,6 +417,9 @@ def dados(img_man, img_src):
                 for it in (bl.get('itens') or []):
                     if isinstance(it, dict) and 'img' in it:
                         assert it['img'] in img_man, it['img']
+                if bl['t'] == 'aptidao':
+                    assert all(a['img'] in img_man for a in bl['areas'] if a['img']) and (not bl['terreno']['img'] or bl['terreno']['img'] in img_man)
+                    assert all(i in ids for ps in bl['passos'] for i, _ in ps.get('ir', [])), bl['passos']
     assert all(i == '' or i in ids for i in ES.APRESENTACAO), [i for i in ES.APRESENTACAO if i and i not in ids]
     return {'pontos': PONTOS, 'regua': REGUA, 'eixos': EIXOS, 'inicio': INICIO, 'topo': TOPO, 'img': imgs, 'camadas': camadas(), 'projeto': PROJETO, 'capa': CAPA, 'creditos': CREDITOS,
             'estudos': ES.REFERENCIAS, 'setores': [list(x) for x in ES.SETORES], 'areas_nivel': ES.areas_por_nivel(), 'ambientes': [list(a) for a in ES.AMBIENTES],

@@ -112,7 +112,7 @@
     controls.screenSpacePanning = true; controls.zoomToCursor = true;
     controls.maxPolarAngle = Math.PI / 2 - .02; controls.minDistance = 8; controls.maxDistance = 900;
     controls.addEventListener('change', function () { sujo = true; agendaOclusao(); });
-    controls.addEventListener('start', function () { cancela('cam'); $('#dica-uso').classList.add('some'); });
+    controls.addEventListener('start', function () { cancela('cam'); S.vistaUlt = null; $('#dica-uso').classList.add('some'); });      // quem lê mexeu no volume: a vista passa a ser dele
 
     hemi = new T.HemisphereLight(0xffffff, 0xe6e1d8, 1.5); scene.add(hemi);
     sol = new T.DirectionalLight(0xffffff, 2.6);      // sol do nordeste, como numa manhã de inverno em São Paulo
@@ -294,7 +294,7 @@
     linhasCorte.forEach(function (l) { l.visible = S.camadas.pontos && !S.planoAtivo; });
     var ze = S.ativo && S.ativo.eixos ? S.ativo.eixos + .06 : 0;
     eixosObj.visible = !!ze; eixosObj.position.y = ze;
-    bolhas.forEach(function (b) { b.pos.y = ze; b.el.hidden = !ze; });
+    poeBolhas(ze);
     raiz.classList.toggle('estrutura', !!est);
     if ($('#legenda-estr').hidden === est) { $('#legenda-estr').hidden = !est; montaRegua(); marcaAtivo(); }
     Z.sujas = true;
@@ -741,6 +741,21 @@
     var ang = Math.atan(Math.min(t * (a.h / a.H), t * (a.w / a.H)));
     var fr = estreita() && aberto ? .86 : 1;      // no celular, com a prancha aberta, o volume chega um pouco mais perto
     var d = v.raio * fr / Math.sin(ang), az = rad(v.az), el = rad(v.el), alvo = M(v.alvo);
+    if (v.caixa) {
+      // vista de cima de um retângulo (o quadro da planta): a câmera se afasta até ele caber na área livre, com uma margem
+      // No computador, a margem dos lados afasta a planta da régua de cotas; na altura, ela cabe entre o menu (em cima) e as camadas (embaixo).
+      var peq = estreita() || mq.baixo.matches, mg = peq ? 10 : 34, y0 = Math.max(a.y0, Z.cab || 0) + (peq ? 6 : 10), y1 = Math.min(a.y0 + a.h, a.H - (peq ? 0 : Z.pe || 0)) - 6;
+      var x0 = a.x0 + mg, x1 = a.x0 + a.w - mg, hud = $('#hud');
+      if (!peq && raiz.classList.contains('com-hud') && !hud.hidden) {
+        // num roteiro (apresentação), a régua, o menu e as camadas saem de cena: o quadro usa a largura toda e para acima da legenda do roteiro
+        var pr = palco.getBoundingClientRect();
+        x0 = 20; y0 = raiz.classList.contains('apresentando') ? 14 : y0; y1 = Math.round(hud.getBoundingClientRect().top - pr.top) - 12;
+      }
+      var lw = Math.max(60, x1 - x0), lh = Math.max(60, y1 - y0), mpp;
+      d = Math.max(v.caixa[0] / (t * lw / a.H), v.caixa[1] / (t * lh / a.H)); mpp = 2 * d * t / a.H;      // metros por pixel, no plano do nível
+      alvo.z -= ((y0 + y1) / 2 - (a.y0 + a.h / 2)) * mpp;      // o meio do quadro vai para o meio desse espaço: o alvo sobe (norte) o que o quadro precisa descer na tela
+      alvo.x -= ((x0 + x1) / 2 - (a.x0 + a.w / 2)) * mpp;      // e vai para leste o que o quadro precisa andar para a esquerda
+    }
     var dir = new T.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
     if ((estreita() || mq.baixo.matches) && !aberto && caixaEd) return enquadra(alvo, dir, d, a, t, v.folga || 1);
     return { alvo: alvo, pos: alvo.clone().add(dir.multiplyScalar(d)) };
@@ -767,6 +782,7 @@
   }
   function voar(v, aberto, dur) {
     if (S.sem3d) return;
+    S.vistaUlt = { v: v, aberto: !!aberto };      // a vista posta por último, para refazer o enquadramento se a janela mudar de tamanho
     var fim = posVista(v, aberto), a0 = controls.target.clone();
     var s0 = new T.Spherical().setFromVector3(camera.position.clone().sub(a0));
     var s1 = new T.Spherical().setFromVector3(fim.pos.clone().sub(fim.alvo));
@@ -832,8 +848,23 @@
       var num = /^[0-9]/.test(e[0]), el = document.createElement('span');
       el.className = 'eixo'; el.textContent = e[0]; el.hidden = true; el.setAttribute('aria-hidden', 'true');
       pinosEl.appendChild(el);
-      // números ao sul, como nas plantas; letras a leste, para não ficarem sob a régua de cotas
-      bolhas.push({ el: el, pos: num ? M([e[1], Math.min(e[2], e[4]) - 3.2, 0]) : M([Math.max(e[1], e[3]) + 3.2, e[2], 0]) });
+      // fora das plantas (malha estrutural): números ao sul e letras a leste, para não ficarem sob a régua de cotas.
+      // Nas plantas, vistas de cima, as bolhas vão para a borda do quadro, como na prancha (ver poeBolhas)
+      var p0 = num ? M([e[1], Math.min(e[2], e[4]) - 3.2, 0]) : M([Math.max(e[1], e[3]) + 3.2, e[2], 0]);
+      bolhas.push({ el: el, pos: p0.clone(), pos0: p0, num: num, linha: num ? e[1] : e[2], linha2: /'/.test(e[0]) });
+    });
+  }
+  function poeBolhas(ze) {
+    var q = S.ativo && S.ativo.quadro, r = 2.7;
+    bolhas.forEach(function (b) {
+      var fora = !ze;
+      if (ze && q) {
+        // na planta: a bolha fica dentro do quadro, na borda (números embaixo, letras à esquerda e as linhas D' e E' à direita, como na prancha);
+        // o eixo que passa fora do quadro fica sem bolha
+        if (b.num) { fora = b.linha < q[0] + 2 * r || b.linha > q[2] - 2 * r; b.pos.copy(M([b.linha, q[1] + r, 0])); }
+        else { fora = b.linha < q[1] + 2 * r || b.linha > q[3] - 2 * r; b.pos.copy(M([b.linha2 ? q[2] - r : q[0] + r, b.linha, 0])); }
+      } else b.pos.copy(b.pos0);
+      b.pos.y = ze; b.el.hidden = fora;
     });
   }
   function projetaPinos() {
@@ -958,6 +989,11 @@
       if (S.sem3d) return;
       medeZonas();
       if (!tem('cam') && !tem('desloc')) { var d2 = deslocPara(!!S.ativo); S.desloc.x = d2.x; S.desloc.y = d2.y; aplicaDesloc(); }
+      // Se a janela mudou de tamanho (tela cheia, celular girado) e ninguém mexeu no volume desde a última vista, ela é enquadrada de novo:
+      // a planta, por exemplo, volta a caber inteira entre a régua e a prancha
+      var tam = palco.clientWidth + 'x' + palco.clientHeight;
+      if (S.pronto && S.vistaUlt && S.tamVista && S.tamVista !== tam && !tem('cam') && !S.capa && S.vistaUlt.aberto === !!S.ativo) voar(S.vistaUlt.v, S.vistaUlt.aberto, mq.calmo.matches ? 0 : 420);      // na abertura o volume gira sozinho: fica como está
+      S.tamVista = tam;
       sujo = true; agendaOclusao();
     }, 460);
   }
@@ -1146,6 +1182,547 @@
   $('#v-menos').addEventListener('click', function () { zoomCentro(1 / 1.5); });
   $('#v-ajusta').addEventListener('click', function () { ajustaVisor(); });
 
+  /* ---------------- mapa de aptidão: os lotes de São Paulo cruzados com o zoneamento (aptidao.js) ---------------- */
+  // A folha "Aptidão" é um quadro: os passos em cima, o mapa de um lado e o texto do passo do outro. O mapa é desenhado em 2D, num
+  // canvas próprio (não depende do volume em 3D): município, zoneamento por grau de aptidão, lotes por aptidão e, de perto, as fotos
+  // aéreas das Figuras 24 a 28 do caderno, postas no lugar. Os dados chegam à parte e só são abertos quando a folha é aberta.
+  // Unidades: o arquivo guarda meios metros a partir de uma origem; a vista é V.s (px por metro) e V.x, V.y (px).
+  var AP = { estado: 'nada', fila: [], d: null, m: null };
+  var AP_MODO = {      // o que cada passo mostra: lotes sem classe, zoneamento, lotes por aptidão, marcas e fotos das áreas escolhidas
+    lotes: { neutro: 1, zon: 0, cls: 0, marc: 0 }, zonas: { neutro: 0, zon: 1, cls: 0, marc: 0 }, aptidao: { neutro: 0, zon: 0, cls: 1, marc: 0 },
+    areas: { neutro: 0, zon: 0, cls: 1, marc: 1 }, terreno: { neutro: 0, zon: 0, cls: 1, marc: 1 }
+  };
+  function leAneis(buf, base, c) {
+    // anéis: o primeiro ponto inteiro e os demais em diferenças; devolve os pontos já somados
+    var f = new Uint32Array(buf, base + c.f, c.na), n = new Uint32Array(buf, base + c.n, c.na), p0 = new Int32Array(buf, base + c.p0, c.na * 2), d = new Int16Array(buf, base + c.d, c.nd * 2);
+    var tot = 0, k, j; for (k = 0; k < c.na; k++) tot += n[k];
+    var xy = new Int32Array(tot * 2), ini = new Uint32Array(c.na + 1), o = 0, q = 0;
+    for (k = 0; k < c.na; k++) {
+      ini[k] = q; var x = p0[k * 2], y = p0[k * 2 + 1]; xy[q * 2] = x; xy[q * 2 + 1] = y; q++;
+      for (j = 1; j < n[k]; j++) { x += d[o * 2]; y += d[o * 2 + 1]; o++; xy[q * 2] = x; xy[q * 2 + 1] = y; q++; }
+    }
+    ini[c.na] = q; return { f: f, xy: xy, ini: ini, na: c.na };
+  }
+  function caminhoDe(A, filtro, aberto) {
+    var p = new Path2D(), xy = A.xy;
+    for (var k = 0; k < A.na; k++) {
+      if (filtro && !filtro(A.f[k])) continue;
+      var a = A.ini[k], b = A.ini[k + 1];
+      p.moveTo(xy[a * 2], xy[a * 2 + 1]);
+      for (var j = a + 1; j < b; j++) p.lineTo(xy[j * 2], xy[j * 2 + 1]);
+      if (!aberto) p.closePath();
+    }
+    return p;
+  }
+  function montaAptidao(buf) {
+    var dv = new DataView(buf), n = dv.getUint32(8, true);
+    var man = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 12, n))), base = 12 + n;
+    var L = leAneis(buf, base, man.lotes), nl = man.lotes.nl, k, j;
+    var cls = new Uint8Array(buf, base + man.lotes.c, nl), zon = new Uint8Array(buf, base + man.lotes.z, nl);
+    // os anéis de cada lote vêm seguidos: r0[lote] é o primeiro; cx guarda a caixa de cada lote
+    var r0 = new Uint32Array(nl + 1), cx = new Int32Array(nl * 4), ult = -1;
+    for (k = 0; k < nl; k++) { cx[k * 4] = cx[k * 4 + 1] = 2147483647; cx[k * 4 + 2] = cx[k * 4 + 3] = -2147483647; }
+    for (k = 0; k < L.na; k++) {
+      var f = L.f[k]; if (f !== ult) { for (j = ult + 1; j <= f; j++) r0[j] = k; ult = f; }
+      for (j = L.ini[k]; j < L.ini[k + 1]; j++) {
+        var x = L.xy[j * 2], y = L.xy[j * 2 + 1], o = f * 4;
+        if (x < cx[o]) cx[o] = x; if (y < cx[o + 1]) cx[o + 1] = y; if (x > cx[o + 2]) cx[o + 2] = x; if (y > cx[o + 3]) cx[o + 3] = y;
+      }
+    }
+    for (j = ult + 1; j <= nl; j++) r0[j] = L.na;
+    var escol = {}; man.selecionados.forEach(function (q, i) { q.lotes.forEach(function (l) { escol[l] = i; }); });      // lotes das cinco áreas
+    var P = { lote: [], sel: [], zona: [] };
+    var por = function (c) { return function (f) { return cls[f] === c && escol[f] === undefined; }; };
+    for (k = 0; k < 6; k++) P.lote.push(caminhoDe(L, por(k)));
+    man.selecionados.forEach(function (q, i) { P.sel.push(caminhoDe(L, function (f) { return escol[f] === i; })); });
+    P.mun = caminhoDe(leAneis(buf, base, man.mun)); P.div = caminhoDe(leAneis(buf, base, man.dist_lin), null, true);
+    var Zn = leAneis(buf, base, man.zon), zc = function (c) { return function (f) { return f === c; }; };
+    for (k = 0; k < 4; k++) P.zona.push(caminhoDe(Zn, zc(k)));
+    // grade de 1 km com os lotes aptos, para achar o lote sob o cursor
+    var CEL = 2000, grade = new Map();
+    for (k = 0; k < nl; k++) {
+      if (cls[k] > 2) continue;
+      for (var gy = Math.floor(cx[k * 4 + 1] / CEL); gy <= Math.floor(cx[k * 4 + 3] / CEL); gy++) for (var gx = Math.floor(cx[k * 4] / CEL); gx <= Math.floor(cx[k * 4 + 2] / CEL); gx++) {
+        var ch = gx + gy * 4096, a = grade.get(ch); if (!a) grade.set(ch, a = []); a.push(k);
+      }
+    }
+    AP.d = { man: man, un: man.un, L: L, cls: cls, zon: zon, r0: r0, cx: cx, P: P, grade: grade, CEL: CEL, escol: escol };
+  }
+  function comAptidao(feito) {
+    if (AP.estado === 'pronto') { feito(true); return; }
+    AP.fila.push(feito);
+    if (AP.estado === 'carregando') return;
+    AP.estado = 'carregando';
+    var acaba = function (ok) { AP.estado = ok ? 'pronto' : 'nada'; AP.fila.splice(0).forEach(function (f) { f(ok); }); };
+    var abre = function () {
+      descomprime(bytesB64(window.BPCL_APT)).then(function (buf) { window.BPCL_APT = null; montaAptidao(buf); acaba(true); })
+        .catch(function (e) { if (window.console) console.error(e); acaba(false); });
+    };
+    if (window.BPCL_APT) { abre(); return; }
+    var t = setTimeout(function () { if (AP.estado === 'carregando' && !window.BPCL_APT) acaba(false); }, 60000);
+    window.addEventListener('bpcl-apt', function () { clearTimeout(t); if (AP.estado === 'carregando') abre(); }, { once: true });
+  }
+  function htmlAptidao(bl) {
+    var h = '<div class="apt" data-apt><div class="apt-passos" role="tablist" aria-label="Passos do mapa de aptidão">';
+    bl.passos.forEach(function (ps, k) { h += '<button type="button" role="tab" data-passo="' + k + '" aria-selected="false"><b>' + (k + 1) + '</b><span>' + esc(ps.rot) + '</span></button>'; });
+    h += '</div><div class="apt-mapa" tabindex="0" aria-label="Mapa de aptidão. Arraste para mover e role para aproximar."><canvas role="img"></canvas><p class="apt-espera">Carregando o mapa…</p>' +
+      '<div class="apt-norte" aria-hidden="true"><svg viewBox="0 0 20 26"><path d="M10 2 L15 15 H11.2 V24 H8.8 V15 H5 Z"/></svg><span>N</span></div>' +
+      '<div class="apt-esc" aria-hidden="true"><span></span><i></i></div><div class="apt-dica" hidden></div>' +
+      (bl.credito ? '<p class="apt-cred" hidden>' + esc(bl.credito) + '</p>' : '') +
+      '<div class="v-ctl" role="group" aria-label="Zoom do mapa">' +
+      '<button class="bt bt-ico" type="button" data-z="-1" title="Afastar" aria-label="Afastar"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10"/></svg></button>' +
+      '<button class="bt bt-ico" type="button" data-z="1" title="Aproximar" aria-label="Aproximar"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M8 3v10"/></svg></button>' +
+      '<button class="bt bt-txt" type="button" data-z="0" title="Ver a cidade inteira">cidade</button>' +
+      '<button class="bt bt-ico apt-amp" type="button" data-amp="1" title="Ampliar o mapa" aria-label="Ampliar o mapa"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2H2v4M10 2h4v4M6 14H2v-4M10 14h4v-4"/></svg></button></div></div>' +
+      '<div class="apt-txt"><div class="apt-rola" aria-live="polite"></div><div class="apt-nav"></div></div></div>';
+    return h;
+  }
+  function ligaMapa(el, bl, noFim) {
+    if (AP.m) AP.m.solta();
+    var PS = bl.passos, CO = bl.cores, area = el.querySelector('.apt-mapa'), cv = area.querySelector('canvas'), c = cv.getContext('2d');
+    var abas = [].slice.call(el.querySelectorAll('.apt-passos button')), rola = el.querySelector('.apt-rola'), nav = el.querySelector('.apt-nav');
+    var dica = area.querySelector('.apt-dica'), escEl = area.querySelector('.apt-esc'), cred = area.querySelector('.apt-cred'), vivo = true, D0 = null, dpr = 1, W = 0, H = 0;
+    var V = { s: .01, x: 0, y: 0, aj: true }, A = { neutro: 0, zon: 0, cls: 0, marc: 0 }, an = null, av = null, raf = 0, passo = -1, areaAtiva = -1, rots = [], fotos = [], visto = 0, sob = -1;
+    var calmo = function () { return mq.calmo.matches; };
+    function poeAj(v) { V.aj = v; area.classList.toggle('solto', !v); }
+
+    /* ----- vista ----- */
+    function caixaCidade() { var m = D0.man.caixa; return [m[0], m[1], m[2], m[3]]; }
+    // Na apresentação, a legenda do roteiro fica por cima do canto de baixo do mapa. O que é enquadrado (a cidade, uma área, o terreno)
+    // vai para a parte do quadro que continua à vista: acima da legenda ou ao lado dela, onde couber maior.
+    function hudSobre() {
+      var h = document.getElementById('hud'); if (!h || h.hidden) return null;
+      var a = area.getBoundingClientRect(), r = h.getBoundingClientRect();
+      return r.left < a.right && r.right > a.left && r.top < a.bottom && r.bottom > a.top ? { x0: r.left - a.left, x1: r.right - a.left, y0: r.top - a.top } : null;
+    }
+    function livres() {
+      var o = hudSobre(); if (!o) return [[0, 0, W, H]];
+      var L = [[0, 0, W, Math.max(80, o.y0 - 8)]];
+      if (W - o.x1 > 200) L.push([o.x1 + 8, 0, W, H]);
+      if (o.x0 > 200) L.push([0, 0, o.x0 - 8, H]);
+      return L;
+    }
+    function melhor(w, h, f) {      // o retângulo livre em que uma caixa de w por h metros fica maior, com a folga f
+      var m = null;
+      livres().forEach(function (q) { var e = Math.min((q[2] - q[0] - 2 * f) / w, (q[3] - q[1] - 2 * f) / h); if (!m || e > m.s) m = { s: e, q: q }; });
+      return m;
+    }
+    function acomoda() {      // a escala e os botões de zoom sobem quando ficariam atrás da legenda do roteiro
+      var o = hudSobre(), a = area.getBoundingClientRect();
+      [escEl, area.querySelector('.v-ctl')].forEach(function (e) {
+        var r = e.getBoundingClientRect(), atras = o && r.left - a.left < o.x1 && r.right - a.left > o.x0;
+        e.style.bottom = atras ? Math.round(H - o.y0 + 10) + 'px' : '';
+      });
+    }
+    function vistaDe(cx, modo, folga) {
+      // contém: a caixa inteira cabe na parte livre do quadro | cobre: a caixa enche o quadro
+      var f = folga === undefined ? 22 : folga, w = cx[2] - cx[0], h = cx[3] - cx[1];
+      if (modo === 'cobre') { var s = Math.max(W / w, H / h); return { s: s, x: W / 2 - (cx[0] + cx[2]) / 2 * s, y: H / 2 - (cx[1] + cx[3]) / 2 * s }; }
+      var m = melhor(w, h, f), q = m.q;
+      return { s: m.s, x: (q[0] + q[2]) / 2 - (cx[0] + cx[2]) / 2 * m.s, y: (q[1] + q[3]) / 2 - (cx[1] + cx[3]) / 2 * m.s };
+    }
+    function vistaCidade() { return vistaDe(caixaCidade(), 'contem', Math.max(14, Math.min(W, H) * .04)); }
+    function vistaArea(i) {
+      if (i === 0) {      // Campo Limpo: a foto da Figura 28 enche o quadro, sem cortar o lote
+        var r = bl.terreno.r, q = D0.man.selecionados[0].bb, v = vistaDe(r, 'cobre'), m = melhor(q[2] - q[0] + 90, q[3] - q[1] + 90, 0), lv = m.q;
+        var s = Math.min(v.s, m.s), mw = W / s / 2, mh = H / s / 2;
+        // o lote vai para o meio da parte livre do quadro; o centro do quadro fica preso, para a foto não acabar antes da borda
+        var dx = (W / 2 - (lv[0] + lv[2]) / 2) / s, dy = (H / 2 - (lv[1] + lv[3]) / 2) / s;
+        var cxm = r[2] - r[0] > 2 * mw ? Math.max(r[0] + mw, Math.min(r[2] - mw, (q[0] + q[2]) / 2 + dx)) : (r[0] + r[2]) / 2;
+        var cym = r[3] - r[1] > 2 * mh ? Math.max(r[1] + mh, Math.min(r[3] - mh, (q[1] + q[3]) / 2 + dy)) : (r[1] + r[3]) / 2;
+        return { s: s, x: W / 2 - cxm * s, y: H / 2 - cym * s };
+      }
+      return vistaDe(bl.areas[i].r, 'contem', Math.max(18, Math.min(W, H) * .07));
+    }
+    function limites() {
+      var v0 = vistaCidade(); V.s = Math.max(v0.s * .8, Math.min(3.2, V.s));
+      var m = caixaCidade(), mx = (W / 2 - V.x) / V.s, my = (H / 2 - V.y) / V.s;      // o centro do quadro não sai da caixa do município
+      if (mx < m[0]) V.x = W / 2 - m[0] * V.s; if (mx > m[2]) V.x = W / 2 - m[2] * V.s;
+      if (my < m[1]) V.y = H / 2 - m[1] * V.s; if (my > m[3]) V.y = H / 2 - m[3] * V.s;
+    }
+    function voa(v, dur) {
+      if (calmo() || !dur) { V.s = v.s; V.x = v.x; V.y = v.y; av = null; pede(); return; }
+      // voo suave entre duas vistas (van Wijk e Nuij, 2003): afasta, desloca e aproxima numa curva só. c: centro do quadro no mapa; w: largura do quadro, em metros
+      var c0 = [(W / 2 - V.x) / V.s, (H / 2 - V.y) / V.s], c1 = [(W / 2 - v.x) / v.s, (H / 2 - v.y) / v.s], w0 = W / V.s, w1 = W / v.s, RO = 1.42;
+      var u1 = Math.hypot(c1[0] - c0[0], c1[1] - c0[1]), o = { t0: performance.now(), c0: c0, c1: c1, w0: w0, w1: w1, u1: u1, RO: RO };
+      if (u1 < 1e-6 * Math.max(w0, w1)) { o.S = Math.abs(Math.log(w1 / w0)) / RO; o.reto = true; }
+      else {
+        var b0 = (w1 * w1 - w0 * w0 + RO * RO * RO * RO * u1 * u1) / (2 * w0 * RO * RO * u1), b1 = (w1 * w1 - w0 * w0 - RO * RO * RO * RO * u1 * u1) / (2 * w1 * RO * RO * u1);
+        o.r0 = Math.log(Math.sqrt(b0 * b0 + 1) - b0); o.r1 = Math.log(Math.sqrt(b1 * b1 + 1) - b1); o.S = (o.r1 - o.r0) / RO;
+      }
+      if (!(o.S > 1e-4)) { V.s = v.s; V.x = v.x; V.y = v.y; av = null; pede(); return; }
+      o.dur = Math.max(dur * .5, Math.min(dur * 1.6, dur * o.S / 3.4)); av = o; pede();
+    }
+    function zoomEm(px, py, f) {
+      var s = V.s * f, v0 = vistaCidade(); s = Math.max(v0.s * .8, Math.min(3.2, s)); var k = s / V.s;
+      V.x = px - (px - V.x) * k; V.y = py - (py - V.y) * k; V.s = s; poeAj(false); av = null; areaAtiva = -1; limites(); marcaAreas(); pede();
+    }
+
+    /* ----- desenho ----- */
+    // O que pertence ao mapa (município, zoneamento, lotes, fotos) é desenhado numa folha à parte (buf) e só é refeito quando a vista ou as
+    // camadas mudam. Em movimento (arrasto, pinça, roda, voo), o quadro mostra essa folha deslocada e ampliada, e ela é refeita no ritmo que
+    // a máquina aguenta; parado, o mapa sai nítido. Trocar de passo sem mudar de vista é uma fusão entre a folha de antes e a de depois.
+    // Por cima, a cada quadro, vão o lote sob o cursor, o contorno dos lotes escolhidos, as marcas, os nomes e a escala.
+    var buf = document.createElement('canvas'), bc = buf.getContext('2d'), bufA = document.createElement('canvas'), ac = bufA.getContext('2d');
+    var CV = null, suja = true, tUlt = 0, custo = 0, fus = null, tRoda = -1e9;      // CV: a vista em que buf foi desenhado | fus: fusão em curso
+    function pede() { if (!raf && vivo) raf = requestAnimationFrame(quadro); }
+    function quadro(t) {
+      raf = 0; if (!vivo || !D0) return;
+      var mais = false, k, agora = performance.now(), mov = pts.size > 0 || agora - tRoda < 160;
+      if (an) { k = Math.max(0, Math.min(1, (t - an.t0) / an.dur)); A.marc = lerp(an.de, an.para, suave(k)); if (deperto() > 0) suja = true; if (k >= 1) an = null; else mais = true; }
+      if (av) {
+        k = Math.max(0, Math.min(1, (t - av.t0) / av.dur)); var sv = suave(k) * av.S, wv, uv;
+        if (av.reto) { wv = av.w0 * Math.exp((av.w1 < av.w0 ? -1 : 1) * av.RO * sv); uv = 0; }
+        else { var ch0 = Math.cosh(av.r0), q0 = av.RO * sv + av.r0; wv = av.w0 * ch0 / Math.cosh(q0); uv = av.w0 / (av.RO * av.RO) * (ch0 * Math.tanh(q0) - Math.sinh(av.r0)) / av.u1; }
+        if (k >= 1) { wv = av.w1; uv = 1; }
+        V.s = W / wv; V.x = W / 2 - lerp(av.c0[0], av.c1[0], uv) * V.s; V.y = H / 2 - lerp(av.c0[1], av.c1[1], uv) * V.s;
+        if (k >= 1) av = null; else { mais = true; mov = true; }
+      }
+      var igual = !!CV && CV.s === V.s && CV.x === V.x && CV.y === V.y && buf.width === cv.width && buf.height === cv.height;
+      if (suja || !igual) {
+        if (!mov || !CV || buf.width !== cv.width || agora - tUlt >= custo * 1.5) { refazBase(); igual = true; }      // em movimento, só refaz se der tempo
+        else mais = true;
+      }
+      compoe(t, igual);
+      if (fus || mov && !igual) mais = true;
+      if (mais) pede();
+    }
+    function deperto() { return Math.max(0, Math.min(1, (V.s - .1) / .14)); }      // 0 na escala da cidade, 1 de perto (fotos e contorno dos lotes escolhidos)
+    function refazBase() {
+      var t0 = performance.now();
+      if (buf.width !== cv.width || buf.height !== cv.height) { buf.width = cv.width; buf.height = cv.height; fus = null; }
+      else if (fus && CV && (CV.s !== V.s || CV.x !== V.x || CV.y !== V.y)) fus = null;      // a vista mudou no meio da fusão: a folha de antes já não serve
+      desenhaBase(bc); CV = { s: V.s, x: V.x, y: V.y }; suja = false;
+      tUlt = performance.now(); custo = tUlt - t0;
+    }
+    function compoe(t, igual) {
+      c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
+      var f = 1; if (fus) { if (!fus.t0) fus.t0 = t; f = Math.max(0, Math.min(1, (t - fus.t0) / fus.dur)); if (f >= 1) fus = null; else f = suave(f); }
+      if (!igual && CV) { var k = V.s / CV.s; c.setTransform(k, 0, 0, k, (V.x - CV.x * k) * dpr, (V.y - CV.y * k) * dpr); }
+      if (fus) { c.drawImage(bufA, 0, 0); c.globalAlpha = f; c.drawImage(buf, 0, 0); c.globalAlpha = 1; } else c.drawImage(buf, 0, 0);
+      // por cima da folha
+      var P = D0.P, un = D0.un, px = 1 / (V.s * un), af = A.marc * deperto();
+      c.setTransform(V.s * un * dpr, 0, 0, V.s * un * dpr, V.x * dpr, V.y * dpr); c.lineJoin = 'round';
+      if (sob >= 0 && A.cls > .6) {      // o lote sob o cursor
+        c.beginPath();
+        for (var rr = D0.r0[sob]; rr < D0.r0[sob + 1]; rr++) { var a0 = D0.L.ini[rr], a1 = D0.L.ini[rr + 1], xy = D0.L.xy; c.moveTo(xy[a0 * 2], xy[a0 * 2 + 1]); for (var jj = a0 + 1; jj < a1; jj++) c.lineTo(xy[jj * 2], xy[jj * 2 + 1]); c.closePath(); }
+        c.lineWidth = 3.2 * px; c.strokeStyle = 'rgba(255,255,255,.95)'; c.stroke(); c.lineWidth = 1.4 * px; c.strokeStyle = '#20242B'; c.stroke();
+      }
+      if (af > .004) { c.globalAlpha = af; c.lineWidth = 2.2 * px; c.strokeStyle = CO.marca; P.sel.forEach(function (p, j) { if (passo < PS.length - 1 || j === 0) c.stroke(p); }); c.globalAlpha = 1; }      // contorno dos lotes escolhidos, de perto
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      rots.length = 0;
+      if (A.marc > .004) desenhaMarcas(deperto());
+      escala();
+      if (cred) { var comFoto = af > .06 && fotos.some(function (o) { return o && o.ok; }); if (cred.hidden === comFoto) cred.hidden = !comFoto; }      // o crédito da foto aparece com ela
+    }
+    function desenhaBase(g) {
+      var P = D0.P, un = D0.un, k = V.s * un * dpr, px = 1 / (V.s * un), i, nl = D0.cls.length, cxs = D0.cx, cls = D0.cls;
+      var mundo = function () { g.setTransform(k, 0, 0, k, V.x * dpr, V.y * dpr); };
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, buf.width, buf.height); mundo(); g.lineJoin = 'round'; g.globalAlpha = 1;
+      g.fillStyle = '#ECE8E0'; g.fill(P.mun);
+      var perto = deperto(), fz = 1 - Math.max(0, Math.min(1, (V.s - .05) / .1));      // o zoneamento é uma mancha para a escala da cidade: de perto, some
+      if (A.zon > .004 && fz > .004) {
+        g.globalAlpha = A.zon * fz;
+        [[2, CO.z_cond], [3, CO.z_resid], [1, CO.z_alta], [0, CO.z_altissima]].forEach(function (q) { g.fillStyle = q[1]; g.fill(P.zona[q[0]]); });
+        g.globalAlpha = 1;
+      }
+      g.lineWidth = .7 * px; g.strokeStyle = 'rgba(160,152,138,' + (.55 * (1 - perto)).toFixed(3) + ')'; if (perto < 1) g.stroke(P.div);
+      g.lineWidth = 1.2 * px; g.strokeStyle = '#8A857C'; g.stroke(P.mun);
+      // foto do Campo Limpo (Figura 28): por baixo dos lotes, para os vizinhos continuarem à vista
+      var af = A.marc * perto, temFoto = af > .004 && fotos[0] && fotos[0].ok;
+      if (temFoto) { var r = bl.terreno.r; g.globalAlpha = af; g.drawImage(fotos[0].im, r[0] / un, r[1] / un, (r[2] - r[0]) / un, (r[3] - r[1]) / un); g.globalAlpha = 1; }
+      // Lotes: o contorno é um fio de 1 px do aparelho (traço mais largo que isso, em 120 mil vértices, custa caro). Na escala da cidade,
+      // o lote que caberia em menos de 2,4 px ganha um ponto de 1,5 px no meio, para não sumir.
+      var fio = Math.min(.9, 1 / dpr) * px, lim = 2.4 / (V.s * un), dp = 1.5 * dpr, pontos = lim > 60;
+      var poePontos = function (quais) {
+        if (!pontos) return;
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        for (var j = 0; j < nl; j++) {
+          if (!quais(cls[j])) continue; var o = j * 4; if (cxs[o + 2] - cxs[o] > lim || cxs[o + 3] - cxs[o + 1] > lim) continue;
+          g.fillRect((cxs[o] + cxs[o + 2]) / 2 * k + V.x * dpr - dp / 2, (cxs[o + 1] + cxs[o + 3]) / 2 * k + V.y * dpr - dp / 2, dp, dp);
+        }
+        mundo();
+      };
+      g.lineWidth = fio;
+      if (A.neutro > .004) {
+        g.globalAlpha = A.neutro; g.fillStyle = g.strokeStyle = CO.neutro;
+        for (i = 5; i >= 0; i--) { g.fill(P.lote[i]); g.stroke(P.lote[i]); } P.sel.forEach(function (p) { g.fill(p); g.stroke(p); });
+        poePontos(function () { return true; }); g.globalAlpha = 1;
+      }
+      if (A.cls > .004) {
+        var porCls = function (alfa, comPontos) {
+          g.globalAlpha = alfa;
+          [[2, CO.cond], [1, CO.alta], [0, CO.altissima]].forEach(function (q) {
+            g.fillStyle = g.strokeStyle = q[1]; g.fill(P.lote[q[0]]); g.stroke(P.lote[q[0]]);
+            if (comPontos) poePontos(function (cl) { return cl === q[0]; });
+          });
+        };
+        if (temFoto) {
+          // sobre a foto do Campo Limpo, os lotes vizinhos ficam translúcidos, para a cidade continuar à vista; fora dela, como no resto do mapa
+          var rf = bl.terreno.r, fx = rf[0] / un, fy = rf[1] / un, fw = (rf[2] - rf[0]) / un, fh = (rf[3] - rf[1]) / un;
+          g.save(); g.beginPath(); g.rect(-4e6, -4e6, 8e6, 8e6); g.rect(fx, fy, fw, fh); g.clip('evenodd'); porCls(A.cls, false); g.restore();
+          g.save(); g.beginPath(); g.rect(fx, fy, fw, fh); g.clip(); porCls(A.cls * lerp(1, .58, af), false); g.restore();
+        } else porCls(A.cls, true);
+        g.fillStyle = g.strokeStyle = CO.altissima;
+        P.sel.forEach(function (p, j) { g.globalAlpha = A.cls * (j === 0 && temFoto ? 1 - af : 1); g.fill(p); g.stroke(p); });
+        g.globalAlpha = 1;
+      }
+      // fotos das outras quatro áreas (Figuras 24 a 27): por cima, porque os lotes já estão pintados nelas
+      if (af > .004) for (i = 1; i < fotos.length; i++) if (fotos[i] && fotos[i].ok) {
+        var q = bl.areas[i].r; g.globalAlpha = af; g.drawImage(fotos[i].im, q[0] / un, q[1] / un, (q[2] - q[0]) / un, (q[3] - q[1]) / un);
+        g.lineWidth = 1 * px; g.strokeStyle = 'rgba(32,36,43,.35)'; g.strokeRect(q[0] / un, q[1] / un, (q[2] - q[0]) / un, (q[3] - q[1]) / un); g.globalAlpha = 1;
+      }
+    }
+    function desenhaMarcas(perto) {
+      var S5 = D0.man.selecionados, so = passo === PS.length - 1 ? 0 : -1, lon = 1 - perto, i, L = [], meioX = V.x + (D0.man.caixa[0] + D0.man.caixa[2]) / 2 * V.s;
+      c.font = '500 11.5px Poppins, "Segoe UI", sans-serif'; c.textBaseline = 'middle'; c.textAlign = 'left';
+      for (i = 0; i < S5.length; i++) {
+        if (so >= 0 && i !== so) continue;
+        var q = S5[i], x = V.x + q.c[0] * V.s, y = V.y + q.c[1] * V.s, nome = bl.areas[i].nome + (so === 0 ? ' · ' + q.zona : '');
+        L.push({ i: i, x: x, y: y, nome: nome, w: c.measureText(nome).width, topo: V.y + q.bb[1] * V.s });
+      }
+      if (lon > .004) {
+        // de longe: um disco numerado em cada área, na ordem das figuras do caderno. Os que cairiam um sobre o outro se afastam, com um fio até o lugar.
+        // O nome vai ao lado, fora da mancha da cidade (do lado do contorno mais próximo), quando há espaço para todos; senão ficam só os números
+        c.globalAlpha = A.marc * lon;
+        var R = 8, it, a, b2;
+        L.forEach(function (o) {
+          var b = D0.man.selecionados[o.i].borda, longe = Math.hypot(b[0], b[1]) > 3000;
+          o.lado = !longe && Math.abs(b[1]) > Math.abs(b[0]) ? (b[1] < 0 ? 'cima' : 'baixo') : ((longe ? o.x < meioX : b[0] < 0) ? 'esq' : 'dir');
+          o.bx = o.x + (longe ? 0 : b[0] * V.s); o.by = o.y + (longe ? 0 : b[1] * V.s); o.dx = o.x; o.dy = o.y;
+        });
+        for (it = 0; it < 8; it++) for (a = 0; a < L.length; a++) for (b2 = a + 1; b2 < L.length; b2++) {
+          var ux = L[b2].dx - L[a].dx, uy = L[b2].dy - L[a].dy, d = Math.hypot(ux, uy), falta = 2 * R + 3 - d;
+          if (falta <= 0) continue; if (d < .01) { ux = 1; uy = 0; d = 1; }
+          L[a].dx -= ux / d * falta / 2; L[a].dy -= uy / d * falta / 2; L[b2].dx += ux / d * falta / 2; L[b2].dy += uy / d * falta / 2;
+        }
+        var nomes = [], cabe = true;
+        ['esq', 'dir'].forEach(function (lado) {
+          var G = L.filter(function (o) { return o.lado === lado; }).sort(function (p1, p2) { return p1.dy - p2.dy; }); if (!G.length) return;
+          var e = lado === 'esq', xc = e ? Math.min.apply(null, G.map(function (o) { return Math.min(o.bx, o.dx - R); })) - 12 : Math.max.apply(null, G.map(function (o) { return Math.max(o.bx, o.dx + R); })) + 12;
+          var maxw = Math.max.apply(null, G.map(function (o) { return o.w; })), j, soma = 0;
+          if ((e && xc - maxw < 6) || (!e && xc + maxw > W - 6)) { cabe = false; return; }
+          for (j = 0; j < G.length; j++) { G[j].ly = j ? Math.max(G[j].dy, G[j - 1].ly + 18) : G[j].dy; soma += G[j].ly - G[j].dy; }
+          var sobe = soma / G.length; for (j = 0; j < G.length; j++) G[j].ly -= sobe;
+          G.forEach(function (o) { nomes.push([o, e ? xc - o.w : xc, o.ly, e ? xc + 5 : xc - 5, o.ly]); });
+        });
+        L.forEach(function (o) {
+          if (o.lado !== 'cima' && o.lado !== 'baixo') return;
+          var ci = o.lado === 'cima', ly = Math.min(o.by, o.dy - R) + (ci ? -16 : 16), lx = Math.max(6, Math.min(W - o.w - 6, o.bx - o.w / 2));
+          if (!ci) ly = Math.max(o.by, o.dy + R) + 16;
+          if (ly < 12 || ly > H - 12) { cabe = false; return; }
+          nomes.push([o, lx, ly, Math.max(lx, Math.min(lx + o.w, o.dx)), ly + (ci ? 9 : -9)]);
+        });
+        if (cabe) nomes.forEach(function (q) {
+          var o = q[0];
+          c.strokeStyle = CO.marca; c.lineWidth = .9; c.beginPath(); c.moveTo(q[3], q[4]); c.lineTo(o.dx, o.dy); c.stroke();
+          c.fillStyle = 'rgba(251,250,248,.9)'; c.fillRect(q[1] - 4, q[2] - 9, o.w + 8, 18);
+          c.fillStyle = '#20242B'; c.textAlign = 'left'; c.fillText(o.nome, q[1], q[2] + .5);
+          rots.push([q[1] - 6, q[2] - 11, q[1] + o.w + 6, q[2] + 11, o.i]);
+        });
+        L.forEach(function (o) {
+          if (Math.hypot(o.dx - o.x, o.dy - o.y) > 1.5) {
+            c.strokeStyle = CO.marca; c.lineWidth = 1.1; c.beginPath(); c.moveTo(o.dx, o.dy); c.lineTo(o.x, o.y); c.stroke();
+            c.fillStyle = CO.marca; c.beginPath(); c.arc(o.x, o.y, 2, 0, 6.2832); c.fill();
+          }
+          c.fillStyle = CO.marca; c.strokeStyle = '#fff'; c.lineWidth = 1.6; c.beginPath(); c.arc(o.dx, o.dy, R, 0, 6.2832); c.fill(); c.stroke();
+          c.fillStyle = '#fff'; c.font = '600 10.5px Poppins, "Segoe UI", sans-serif'; c.textAlign = 'center'; c.fillText(String(o.i + 1), o.dx, o.dy + .8);
+          c.textAlign = 'left'; c.font = '500 11.5px Poppins, "Segoe UI", sans-serif';
+          rots.push([o.dx - 11, o.dy - 11, o.dx + 11, o.dy + 11, o.i]);
+        });
+        c.globalAlpha = 1;
+      }
+      if (perto > .004) {    // de perto: o nome acima do lote
+        c.globalAlpha = A.marc * perto; c.font = '600 12.5px Poppins, "Segoe UI", sans-serif';
+        L.forEach(function (o) {
+          var w = c.measureText(o.nome).width, lx = Math.max(8, Math.min(W - w - 20, o.x - w / 2 - 6)), ly = Math.max(16, o.topo - 20);
+          if (o.x < -200 || o.x > W + 200 || o.topo < -200 || o.topo > H + 200) return;
+          c.fillStyle = 'rgba(255,255,255,.94)'; c.strokeStyle = CO.marca; c.lineWidth = 1.2;
+          if (c.roundRect) { c.beginPath(); c.roundRect(lx, ly - 12, w + 16, 24, 12); c.fill(); c.stroke(); } else { c.fillRect(lx, ly - 12, w + 16, 24); c.strokeRect(lx, ly - 12, w + 16, 24); }
+          c.fillStyle = '#20242B'; c.fillText(o.nome, lx + 8, ly + .5);
+        });
+        c.globalAlpha = 1;
+      }
+    }
+    var ESC = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
+    function escala() {
+      var m = ESC[0], lim = Math.max(48, Math.min(120, W * .24)); for (var i = 0; i < ESC.length; i++) if (ESC[i] * V.s <= lim) m = ESC[i];      // em mapa estreito a barra encolhe, para não chegar aos botões
+      var chave = m + '/' + Math.round(m * V.s); if (escEl.dataset.k === chave) return; escEl.dataset.k = chave;
+      escEl.firstChild.textContent = m >= 1000 ? (m / 1000) + ' km' : m + ' m'; escEl.lastChild.style.width = Math.round(m * V.s) + 'px';
+    }
+
+    /* ----- passos ----- */
+    function textoPasso(ps, i) {
+      var h = '<p class="apt-n">Passo ' + (i + 1) + ' de ' + PS.length + '</p><h3>' + esc(ps.tit) + '</h3>' + ps.x.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('');
+      if (ps.num) h += '<dl class="apt-num">' + ps.num.map(function (q) { return '<div><dt>' + esc(q[0]) + '</dt><dd>' + esc(q[1]) + '</dd></div>'; }).join('') + '</dl>';
+      if (ps.leg) h += '<ul class="apt-leg' + (ps.det ? ' det' : '') + '">' + ps.leg.map(function (q) {
+        return '<li><i class="' + (q[0] === 'marca' ? 'disco' : '') + '" style="--c:' + CO[q[0]] + '"></i><span><b>' + esc(q[1]) + '</b>' + (q[2] ? '<small>' + esc(q[2]) + '</small>' : '') + '</span></li>';
+      }).join('') + '</ul>';
+      if (ps.areas) h += '<ol class="apt-areas" aria-label="As cinco áreas escolhidas">' + bl.areas.map(function (a, k) {
+        return '<li><button type="button" data-area="' + k + '" aria-pressed="false" title="Ver de perto"><b>' + (k + 1) + '</b><span>' + esc(a.nome) + '</span><i aria-hidden="true">›</i></button></li>';
+      }).join('') + '</ol>';
+      return h;
+    }
+    function marcaAreas() { [].forEach.call(rola.querySelectorAll('[data-area]'), function (b) { b.setAttribute('aria-pressed', +b.dataset.area === areaAtiva ? 'true' : 'false'); }); }
+    function poePasso(i, direto) {
+      i = Math.max(0, Math.min(PS.length - 1, i)); var ps = PS[i], antes = passo < 0 ? null : PS[passo].id; passo = i; visto = Math.max(visto, i);
+      abas.forEach(function (b, k) { b.setAttribute('aria-selected', k === i ? 'true' : 'false'); b.tabIndex = k === i ? 0 : -1; b.classList.toggle('feito', k < i); });
+      rola.innerHTML = textoPasso(ps, i); rola.scrollTop = 0;
+      var ant = i > 0 ? '<button class="bt bt-txt" type="button" data-anda="-1">‹ ' + esc(PS[i - 1].rot) + '</button>' : '<span></span>';
+      var prox = i < PS.length - 1 ? '<button class="bt bt-txt apt-prox" type="button" data-anda="1">' + esc(PS[i + 1].rot) + ' ›</button>'
+        : (ps.ir || []).map(function (q) { return '<button class="bt bt-txt apt-prox" type="button" data-apt-ir="' + esc(q[0]) + '">' + esc(q[1]) + ' ›</button>'; }).join('');
+      nav.innerHTML = ant + prox;
+      cv.setAttribute('aria-label', ps.alt || ps.tit);
+      if (ps.areas || ps.id === 'terreno') carregaFotos();
+      areaAtiva = ps.id === 'terreno' ? 0 : -1; marcaAreas();
+      if (AP.aoPasso) { AP.aoPasso(); acomoda(); }      // num roteiro, a legenda acompanha o passo do mapa
+      if (!D0) return;
+      // a vista: o terreno de perto; as cinco áreas e a volta dos passos de perto, a cidade inteira; entre os três primeiros, fica onde o leitor deixou
+      var alvo = AP_MODO[ps.id], praCidade = ps.id !== 'terreno' && (ps.id === 'areas' || antes === 'areas' || antes === 'terreno' || direto);
+      var voara = ps.id === 'terreno' || (praCidade && !V.aj), mudaBase = alvo.neutro !== A.neutro || alvo.zon !== A.zon || alvo.cls !== A.cls;
+      if (mudaBase && !direto && !calmo() && !voara && CV && !suja && !av) {      // fusão: a folha de agora passa a ser a "de antes"
+        if (bufA.width !== buf.width || bufA.height !== buf.height) { bufA.width = buf.width; bufA.height = buf.height; }
+        ac.setTransform(1, 0, 0, 1, 0, 0); ac.clearRect(0, 0, bufA.width, bufA.height); ac.drawImage(buf, 0, 0);
+        fus = { t0: 0, dur: 700 };      // o relógio da fusão só parte quando a folha nova estiver pronta
+      } else if (mudaBase) fus = null;
+      A.neutro = alvo.neutro; A.zon = alvo.zon; A.cls = alvo.cls; suja = true;
+      if (direto || calmo() || alvo.marc === A.marc) { A.marc = alvo.marc; an = null; } else an = { t0: performance.now(), dur: 620, de: A.marc, para: alvo.marc };
+      if (ps.id === 'terreno') { poeAj(false); voa(vistaArea(0), direto ? 0 : 1700); }
+      else if (praCidade) { poeAj(true); voa(vistaCidade(), direto ? 0 : 1300); }
+      pede();
+    }
+    function carregaFotos() {
+      if (fotos.length) return;
+      [bl.terreno].concat(bl.areas.slice(1)).forEach(function (a, i) {
+        var o = { im: new Image(), ok: false }; fotos[i] = o;
+        if (!a.img || !D.img[a.img]) return;            // montado sem as fotos aéreas, o mapa fica só com os lotes
+        o.im.onload = function () { o.ok = true; suja = true; pede(); };
+        o.im.src = (window.BPCL_IMG && window.BPCL_IMG[a.img]) || D.img[a.img].src;
+      });
+    }
+
+    /* ----- lote sob o cursor ----- */
+    function loteEm(px, py) {
+      var un = D0.un, mx = (px - V.x) / V.s / un, my = (py - V.y) / V.s / un, tol = 5 / V.s / un, CEL = D0.CEL, cxs = D0.cx, xy = D0.L.xy, ini = D0.L.ini, melhor = -1, dm = 1e18, visto2 = {};
+      for (var gy = Math.floor((my - tol) / CEL); gy <= Math.floor((my + tol) / CEL); gy++) for (var gx = Math.floor((mx - tol) / CEL); gx <= Math.floor((mx + tol) / CEL); gx++) {
+        var lst = D0.grade.get(gx + gy * 4096); if (!lst) continue;
+        for (var q = 0; q < lst.length; q++) {
+          var k = lst[q]; if (visto2[k]) continue; visto2[k] = 1;
+          var o = k * 4, dx = Math.max(cxs[o] - mx, 0, mx - cxs[o + 2]), dy = Math.max(cxs[o + 1] - my, 0, my - cxs[o + 3]); if (dx > tol || dy > tol) continue;
+          var dentro = false;
+          if (dx === 0 && dy === 0) for (var r = D0.r0[k]; r < D0.r0[k + 1]; r++) for (var a = ini[r], b = ini[r + 1], i = a, j = b - 1; i < b; j = i++) {
+            var xi = xy[i * 2], yi = xy[i * 2 + 1], xj = xy[j * 2], yj = xy[j * 2 + 1];
+            if ((yi > my) !== (yj > my) && mx < (xj - xi) * (my - yi) / (yj - yi) + xi) dentro = !dentro;
+          }
+          // dentro do lote vale mais que perto; entre dois, o de maior aptidão (é o que está desenhado por cima)
+          var d = dentro ? -1000 + D0.cls[k] : Math.max(dx, dy) + (dx === 0 && dy === 0 ? tol * .5 : 0);
+          if (d < dm) { dm = d; melhor = k; }
+        }
+      }
+      return melhor;
+    }
+    var NOME_CLS = ['altíssima aptidão', 'alta aptidão', 'aptidão condicionada'];
+    function poeDica(px, py) {
+      if (!D0 || A.cls < .6 || av) { tiraDica(); return; }
+      var k = loteEm(px, py); if (k < 0) { tiraDica(); return; }
+      if (k !== sob) { sob = k; pede(); }
+      var z = D0.man.zonas[D0.zon[k]] || '', i = D0.escol[k], t = (i !== undefined ? '<b>' + esc(bl.areas[i].nome) + '</b>' : '') + '<span>' + esc(z) + ' · ' + NOME_CLS[D0.cls[k]] + '</span>';
+      if (dica.dataset.t !== t) { dica.dataset.t = t; dica.innerHTML = t; }
+      dica.hidden = false; var lw = dica.offsetWidth, lh = dica.offsetHeight;
+      dica.style.left = Math.max(4, Math.min(W - lw - 4, px + 14)) + 'px'; dica.style.top = Math.max(4, Math.min(H - lh - 4, py + 16)) + 'px';
+      area.classList.toggle('sobre', i !== undefined);
+    }
+    function tiraDica() { dica.hidden = true; area.classList.remove('sobre'); if (sob >= 0) { sob = -1; pede(); } }
+    function rotuloEm(px, py) { for (var i = rots.length - 1; i >= 0; i--) { var r = rots[i]; if (px >= r[0] && px <= r[2] && py >= r[1] && py <= r[3]) return r[4]; } return -1; }
+    function vaiArea(i) {
+      if (!D0) return; carregaFotos();
+      if (PS[passo].id !== 'areas' && PS[passo].id !== 'terreno') poePasso(PS.map(function (q) { return q.id; }).indexOf('areas'));
+      areaAtiva = i; marcaAreas(); poeAj(false); voa(vistaArea(i), 1500);
+    }
+
+    /* ----- gestos ----- */
+    var pts = new Map(), pin = null, arrasto = 0, ini0 = null;
+    var rolaFolha = function () { var tx = $('#p-texto'); return tx.scrollHeight > tx.clientHeight + 4; };
+    function aoRodar(e) {
+      if (!D0) return;
+      if (!e.ctrlKey && rolaFolha()) return;            // se a folha rola, a roda sozinha rola a folha; com Ctrl (ou o gesto de pinça do touchpad), aproxima
+      e.preventDefault(); var r = area.getBoundingClientRect();
+      tRoda = performance.now(); clearTimeout(aoRodar.t); aoRodar.t = setTimeout(pede, 190);      // parada a roda, o mapa é refeito nítido
+      zoomEm(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * (e.ctrlKey ? .012 : .0022)));
+    }
+    function aoBaixar(e) {
+      if (e.target.closest('.v-ctl') || !D0) return;
+      area.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); arrasto = 0; ini0 = { x: e.clientX, y: e.clientY };
+      if (pts.size === 2) { var a = Array.from(pts.values()); pin = { d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) }; }
+      tiraDica();
+    }
+    function aoMover(e) {
+      var r = area.getBoundingClientRect(), p = pts.get(e.pointerId);
+      if (!p) { if (e.pointerType === 'mouse') { poeDica(e.clientX - r.left, e.clientY - r.top); area.classList.toggle('mao', rotuloEm(e.clientX - r.left, e.clientY - r.top) >= 0); } return; }
+      if (pts.size === 1) { V.x += e.clientX - p.x; V.y += e.clientY - p.y; arrasto += Math.abs(e.clientX - p.x) + Math.abs(e.clientY - p.y); if (arrasto > 3) { poeAj(false); av = null; areaAtiva = -1; marcaAreas(); } limites(); pede(); }
+      p.x = e.clientX; p.y = e.clientY;
+      if (pts.size === 2 && pin) { var a = Array.from(pts.values()), d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); zoomEm((a[0].x + a[1].x) / 2 - r.left, (a[0].y + a[1].y) / 2 - r.top, d / pin.d); pin.d = d; arrasto = 99; }
+    }
+    function aoSoltar(e) {
+      var tinha = pts.has(e.pointerId); pts.delete(e.pointerId); if (pts.size < 2) pin = null;
+      if (tinha) pede();      // solto o mapa, ele é refeito nítido
+      if (!tinha || e.type !== 'pointerup' || arrasto > 5 || !D0) return;
+      var r = area.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, i = rotuloEm(px, py);
+      if (i >= 0) { vaiArea(i); return; }
+      if (e.pointerType !== 'mouse') { poeDica(px, py); clearTimeout(poeDica.t); poeDica.t = setTimeout(tiraDica, 2600); }      // no toque, o lote tocado diz a zona
+    }
+    function aoDuplo(e) { if (e.target.closest('.v-ctl') || !D0) return; var r = area.getBoundingClientRect(); zoomEm(e.clientX - r.left, e.clientY - r.top, 2.4); }
+    function aoTeclar(e) {
+      if (!D0) return;
+      if (e.key === '+' || e.key === '=') { zoomEm(W / 2, H / 2, 1.5); e.preventDefault(); }
+      else if (e.key === '-') { zoomEm(W / 2, H / 2, 1 / 1.5); e.preventDefault(); }
+      else if (e.key === '0') { poeAj(true); areaAtiva = -1; marcaAreas(); voa(vistaCidade(), 900); e.preventDefault(); }
+    }
+    function aoClicar(e) {
+      var b = e.target.closest('button'); if (!b || !el.contains(b)) return;
+      if (b.dataset.passo !== undefined) poePasso(+b.dataset.passo);
+      else if (b.dataset.anda) poePasso(passo + (+b.dataset.anda));
+      else if (b.dataset.area !== undefined) vaiArea(+b.dataset.area);
+      else if (b.dataset.aptIr) abrir(b.dataset.aptIr);
+      else if (b.dataset.amp) $('#p-cheio').click();
+      else if (b.dataset.z !== undefined && D0) { if (b.dataset.z === '0') { poeAj(true); areaAtiva = -1; marcaAreas(); voa(vistaCidade(), 900); } else zoomEm(W / 2, H / 2, b.dataset.z === '1' ? 1.6 : 1 / 1.6); }
+    }
+    function mede() {
+      var r = area.getBoundingClientRect(); if (!r.width || !r.height) return;
+      var w0 = W, h0 = H; W = r.width; H = r.height; dpr = Math.min(window.devicePixelRatio || 1, 2);
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+      area.classList.toggle('rola', rolaFolha()); acomoda();
+      if (!D0) return;
+      if (V.aj || !w0) { var v = vistaCidade(); V.s = v.s; V.x = v.x; V.y = v.y; av = null; }
+      else if (areaAtiva >= 0 && !av) { var va = vistaArea(areaAtiva); V.s = va.s; V.x = va.x; V.y = va.y; }
+      else { V.x += (W - w0) / 2; V.y += (H - h0) / 2; limites(); }
+      suja = true; if (raf) { cancelAnimationFrame(raf); raf = 0; } quadro(performance.now());      // já, para o mapa não piscar quando o quadro muda de tamanho
+    }
+    area.addEventListener('wheel', aoRodar, { passive: false }); area.addEventListener('pointerdown', aoBaixar); area.addEventListener('pointermove', aoMover);
+    area.addEventListener('pointerup', aoSoltar); area.addEventListener('pointercancel', aoSoltar); area.addEventListener('dblclick', aoDuplo); area.addEventListener('keydown', aoTeclar);
+    area.addEventListener('pointerleave', tiraDica);
+    el.addEventListener('click', aoClicar);
+    var ro = 'ResizeObserver' in window ? new ResizeObserver(mede) : null; if (ro) ro.observe(area);
+
+    var I = AP.m = {
+      el: el,
+      anda: function (d) { var i = passo + d; if (i < 0 || i >= PS.length) return false; poePasso(i); return true; },      // as setas do teclado passam pelos passos antes de trocar de folha
+      solta: function () { vivo = false; if (raf) cancelAnimationFrame(raf); if (ro) ro.disconnect(); if (AP.m === I) { AP.m = null; if (AP.aoSoltar) AP.aoSoltar(); } },
+      onde: function () { return { i: passo, n: PS.length, tit: PS[passo].tit }; }, mede: mede,
+      desenha: function () { if (D0) { suja = true; quadro(performance.now()); } }, vista: V      // para os testes
+    };
+    poePasso(noFim ? PS.length - 1 : 0, true);
+    comAptidao(function (ok) {
+      if (!vivo) return;
+      if (!ok) { area.querySelector('.apt-espera').textContent = 'O mapa não carregou. Feche e abra esta folha de novo.'; return; }
+      D0 = AP.d; area.classList.add('pronto');
+      var al = AP_MODO[PS[passo].id]; A.neutro = al.neutro; A.zon = al.zon; A.cls = al.cls; A.marc = al.marc;      // as camadas do passo já valem no primeiro desenho
+      mede(); poePasso(passo, true);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (vivo) pede(); });
+    });
+    return I;
+  }
+
   /* ---------------- textos do projeto ---------------- */
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function figura(k, alt) {
@@ -1159,7 +1736,7 @@
   function proporcao(k) { var i = D.img[k]; return (i.w / i.h).toFixed(3); }
   function htmlTexto(f) {
     // a folha que só tem a dedicatória fica em branco, com o texto embaixo, à direita, como a página do caderno
-    var h = '<div class="t-corpo' + (f.blocos.length && f.blocos.every(function (b) { return b.t === 'ded'; }) ? ' t-folha' : '') + '">';
+    var h = '<div class="t-corpo' + (f.blocos.length && f.blocos.every(function (b) { return b.t === 'ded'; }) ? ' t-folha' : '') + (f.blocos.length && f.blocos[0].t === 'aptidao' ? ' t-quadro' : '') + '">';
     f.blocos.forEach(function (b) {
       if (b.t === 'p') h += '<p' + (b.forte ? ' class="forte"' : '') + '>' + esc(b.x) + '</p>';
       else if (b.t === 'h') h += '<h3>' + esc(b.x) + '</h3>';
@@ -1168,6 +1745,7 @@
       else if (b.t === 'ded') h += '<p class="t-ded">' + esc(b.x).replace(/in memoriam/g, '<span class="lat">in memoriam</span>') + '</p>';      // a expressão latina fica em pé dentro do itálico
       else if (b.t === 'ficha') h += '<dl class="t-ficha">' + b.itens.map(function (q) { return '<dt>' + esc(q[0]) + '</dt><dd>' + esc(q[1]) + '</dd>'; }).join('') + '</dl>';
       else if (b.t === 'refs') h += '<ul class="t-refs">' + b.itens.map(function (q) { return '<li>' + esc(q) + '</li>'; }).join('') + '</ul>';
+      else if (b.t === 'aptidao') h += htmlAptidao(b);
       else if (b.t === 'mapas') {
         h += '<div class="t-mapas">' + b.itens.map(function (m) {
           return '<figure>' + amplia(m.img, m.alt, m.tit) + '<figcaption><b>' + esc(m.tit) + '</b>' + esc(m.leg) +
@@ -1274,7 +1852,19 @@
     var perc = null; f.blocos.forEach(function (b) { if (b.t === 'percurso') perc = b; });
     tx.querySelectorAll('[data-perc]').forEach(function (bt) { bt.addEventListener('click', function () { iniciaPercurso(perc, +bt.dataset.perc); }); });
   }
-  function poeTexto(i, semVoo, dur) {
+  // Na apresentação, em tela larga, a folha do mapa de aptidão abre ampliada (o mapa ocupa a tela; o volume não tem o que mostrar ali) e o painel
+  // volta ao tamanho normal ao sair dela. A volta é sem transição de largura: a vista seguinte já é calculada com o painel no lugar.
+  function cheioAuto(sim) {
+    if (sim) {
+      if (!S.apres || raiz.classList.contains('cheio') || !window.matchMedia('(min-width: 1100px) and (min-aspect-ratio: 1/1) and (min-height: 521px)').matches) return;
+      S.cheioAuto = true; raiz.classList.add('cheio'); $('#p-cheio').setAttribute('aria-pressed', 'true');
+    } else if (S.cheioAuto) {
+      S.cheioAuto = false;
+      painel.style.transition = 'none'; raiz.classList.remove('cheio'); $('#p-cheio').setAttribute('aria-pressed', 'false');
+      void painel.offsetWidth; painel.style.transition = '';
+    }
+  }
+  function poeTexto(i, semVoo, dur, noFim) {
     var p = S.ativo, n = p.folhas.length; S.folha = ((i % n) + n) % n;
     var f = p.folhas[S.folha];
     $('#p-abas').querySelectorAll('button').forEach(function (b, k) { b.setAttribute('aria-selected', k === S.folha ? 'true' : 'false'); b.tabIndex = k === S.folha ? 0 : -1; });
@@ -1286,6 +1876,10 @@
     var tx = $('#p-texto'); tx.innerHTML = htmlTexto(f); tx.scrollTop = 0;
     tx.querySelectorAll('[data-ir]').forEach(function (b) { b.addEventListener('click', function () { abrir(b.dataset.ir); }); });
     ligaBlocos(tx, f);
+    var qa = tx.querySelector('[data-apt]');    // a folha do mapa de aptidão: liga o mapa (noFim: chegou voltando, abre no último passo)
+    if (qa) { painel.dataset.quadro = '1'; ligaMapa(qa, f.blocos[0], noFim || AP.noFim); } else { delete painel.dataset.quadro; if (AP.m) AP.m.solta(); }
+    cheioAuto(!!qa);
+    $('#p-cheio').title = qa ? 'Ampliar o mapa' : 'Ampliar o texto'; $('#p-cheio').setAttribute('aria-label', $('#p-cheio').title);
     p.modo = f.modo || null;                    // o texto da estrutura mostra o esqueleto no volume
     marcaAtivo(); poeHash(idAtivo());
     if (!S.sem3d) {
@@ -1297,6 +1891,7 @@
   function poeFolha(i) {
     var p = S.ativo; if (!p) return;
     if (p.tipo === 'texto') { poeTexto(i); return; }
+    delete painel.dataset.quadro; if (AP.m) AP.m.solta(); cheioAuto(false);
     S.folha = Math.max(0, Math.min(p.folhas.length - 1, i));
     var f = p.folhas[S.folha], info = D.img[f.img];
     $('#p-abas').querySelectorAll('button').forEach(function (b, k) { b.setAttribute('aria-selected', k === S.folha ? 'true' : 'false'); b.tabIndex = k === S.folha ? 0 : -1; });
@@ -1378,6 +1973,7 @@
     document.querySelectorAll('.regua button.cota').forEach(function (b) { if (b.dataset.id === id) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
     document.querySelectorAll('.indice button').forEach(function (b) { if (b.dataset.id === id) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
     raiz.classList.toggle('tem-ativo', !!id);
+    raiz.classList.toggle('em-planta', !!(S.ativo && S.ativo.tipo === 'planta'));      // planta aberta: o volume é visto de cima
   }
   function poeHash(id) {
     // o endereço acompanha o estado, para o link poder apontar para ele e o "voltar" do navegador andar pelo site:
@@ -1414,13 +2010,17 @@
   function fechar() {
     if (!S.ativo) return;
     if (S.ativo.tipo === 'texto') S.ativo.modo = null;
+    delete painel.dataset.quadro; if (AP.m) AP.m.solta(); S.cheioAuto = false;
     var eraXP = S.ativo.tipo === 'explodida'; poeExplodida(false);
     S.ativo = null; S.legPref = undefined; raiz.classList.remove('aberto', 'cheio'); painel.setAttribute('aria-hidden', 'true'); $('#p-cheio').setAttribute('aria-pressed', 'false');
     marcaAtivo(); poeHash(null); sujaZonas();
     if (!S.sem3d) { atualizaVis(); poeCorte(null); soDesloc(false); if (eraXP) voar(D.inicio, false, 2300); }
   }
   function vizinho(d) {
-    if (S.ativo && S.ativo.tipo === 'texto') { poeTexto(S.folha + d); return; }
+    if (S.ativo && S.ativo.tipo === 'texto') {
+      if (AP.m && AP.m.anda(d)) return;      // na folha do mapa de aptidão, "anterior" e "próximo" passam antes pelos passos do mapa
+      poeTexto(S.folha + d, false, undefined, d < 0); return;      // voltando, a folha do mapa abre no último passo
+    }
     var i = S.ativo ? S.ativo.i + d : (d > 0 ? 0 : PONTOS.length - 1);
     abrir(PONTOS[(i + PONTOS.length) % PONTOS.length].id);
   }
@@ -1538,9 +2138,10 @@
       poeCorte(q.corte || null); voar(q.vista, false, mq.calmo.matches ? 0 : 1600);
     } else {
       var id = D.apresentacao[i];
+      poeHud(tituloDe(id), '', i, n);
       if (!id) { if (S.ativo) fechar(); poeCapa(true); }
       else abrir(id);
-      poeHud(tituloDe(id), '', i, n);
+      hudMapa();
     }
   }
   function tituloDe(id) {
@@ -1548,9 +2149,22 @@
     var at = achaTexto(id); if (at) return at.p.rot + ' · ' + at.p.folhas[at.k].titulo;
     var p = POR_ID[id]; return p ? (p.tipo === 'planta' ? 'Planta ' + p.rot : p.titulo) : id;
   }
+  // Na apresentação, a folha do mapa de aptidão mostra os seus passos um a um antes de o roteiro seguir, e a legenda diz em qual está
+  function hudMapa() {
+    var q = S.apres && AP.m ? AP.m.onde() : null; if (!q) return;
+    var x = $('#hud-x'); x.textContent = 'Passo ' + (q.i + 1) + ' de ' + q.n + ' · ' + q.tit; x.hidden = false;
+  }
+  AP.aoPasso = hudMapa;
+  AP.aoSoltar = function () { if (S.apres) { var x = $('#hud-x'); x.textContent = ''; x.hidden = true; } };      // saiu da folha do mapa: a linha do passo sai junto
+  function andaRoteiro(d) {
+    var R = S.perc; if (!R) return;
+    if (R.tipo === 'apres' && AP.m && AP.m.anda(d)) return;
+    AP.noFim = R.tipo === 'apres' && d < 0;      // voltando, a folha do mapa abre no último passo
+    passoRoteiro(R.i + d); AP.noFim = false;
+  }
   function paraRoteiro(semVolta) {
-    var era = S.perc; S.perc = null; S.apres = null;
-    $('#hud').hidden = true; raiz.classList.remove('com-hud', 'apresentando');
+    var era = S.perc; S.perc = null; S.apres = null; S.cheioAuto = false;
+    $('#hud').hidden = true; raiz.classList.remove('com-hud', 'apresentando'); if (AP.m) AP.m.mede();
     $('#bt-apres').setAttribute('aria-pressed', 'false');
     if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {});
     if (era && era.tipo === 'perc' && !semVolta) { poeCorte(null); voar(D.inicio, false, 1200); }
@@ -1580,6 +2194,7 @@
     $('#p-prox').addEventListener('click', function () { vizinho(1); });
     $('#p-cheio').addEventListener('click', function () {
       var on = !raiz.classList.contains('cheio'); raiz.classList.toggle('cheio', on); this.setAttribute('aria-pressed', on ? 'true' : 'false');
+      S.cheioAuto = false;      // quem lê escolheu: a apresentação não mexe mais na ampliação desta folha
       setTimeout(function () { ajustaVisor(true); }, 380);
     });
     $('#bt-indice').addEventListener('click', function () { abreIndice($('#indice').hidden); });
@@ -1633,8 +2248,8 @@
     $('#sol-hora').addEventListener('input', function () { SOL.hora = +this.value; aplicaSol(); });
     $('#p-link').addEventListener('click', copiaLink);
     $('#bt-apres').addEventListener('click', function () { if (S.apres) paraRoteiro(); else iniciaApresentacao(); });
-    $('#hud-ant').addEventListener('click', function () { passoRoteiro(S.perc.i - 1); });
-    $('#hud-prox').addEventListener('click', function () { passoRoteiro(S.perc.i + 1); });
+    $('#hud-ant').addEventListener('click', function () { andaRoteiro(-1); });
+    $('#hud-prox').addEventListener('click', function () { andaRoteiro(1); });
     $('#hud-sair').addEventListener('click', function () { paraRoteiro(); });
     $('#cx-fechar').addEventListener('click', fechaCaixa);
     $('#cx-ant').addEventListener('click', function () { poeCaixa(CX.i - 1); });
@@ -1668,8 +2283,8 @@
       if (e.target.closest && e.target.closest('input, textarea, select')) return;
       if (S.perc) {
         if (e.key === 'Escape') { paraRoteiro(); e.preventDefault(); return; }
-        if (e.key === 'ArrowRight' || e.key === 'PageDown') { passoRoteiro(S.perc.i + 1); e.preventDefault(); return; }
-        if (e.key === 'ArrowLeft' || e.key === 'PageUp') { passoRoteiro(S.perc.i - 1); e.preventDefault(); return; }
+        if (e.key === 'ArrowRight' || e.key === 'PageDown') { andaRoteiro(1); e.preventDefault(); return; }
+        if (e.key === 'ArrowLeft' || e.key === 'PageUp') { andaRoteiro(-1); e.preventDefault(); return; }
       }
       if (S.capa) { if (e.key === 'Escape') poeCapa(false); return; }            // na abertura, só o Esc: entra no modelo
       if (e.key === 'Escape') { if (!$('#indice').hidden) abreIndice(false); else if (raiz.classList.contains('cheio')) $('#p-cheio').click(); else fechar(); }
@@ -1722,7 +2337,7 @@
       requestAnimationFrame(laco);
       if (existe(hash)) abrir(hash, true); else voar(D.inicio, false, 1900);
       controls.autoRotate = !!S.capa && !mq.calmo.matches; controls.autoRotateSpeed = .32;
-      window.BPCL_DEPURA = { S: S, camera: camera, controls: controls, grupos: grupos, plano: plano, abrir: abrir, fechar: fechar, renderer: renderer, rot: rot, luz: function () { return LZ; }, pede: function () { sujo = true; }, sol: sol, xp: XP };
+      window.BPCL_DEPURA = { S: S, camera: camera, controls: controls, grupos: grupos, plano: plano, abrir: abrir, fechar: fechar, renderer: renderer, rot: rot, luz: function () { return LZ; }, pede: function () { sujo = true; }, sol: sol, xp: XP, apt: AP };
     }).catch(function (e) {
       semVolume('O volume em 3D não carregou neste navegador.'); if (window.console) console.error(e);
       if (existe(hash)) abrir(hash, true);

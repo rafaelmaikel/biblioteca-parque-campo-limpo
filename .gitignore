@@ -6,9 +6,12 @@ __pycache__/
 *.pyc
 # binários sem compressão (no repositório ficam só os .gz)
 build/*.bin
-# entradas que não estão no repositório: a geometria bruta das sondas e as figuras de origem do caderno
+# entradas que não estão no repositório: a geometria bruta das sondas, as figuras de origem do caderno e a cartografia do estudo de aptidão
 sonda/
 figuras_do_caderno/
+cartografia/
+# conferência do mapa de aptidão (contagens dos arquivos de origem; o site escreve os números do caderno)
+build/aptidao.json
 # sistema
 .DS_Store
 Thumbs.db

@@ -17,10 +17,14 @@ def main():
       subprocess.run(['npx', 'esbuild', 'src/vendor.entry.js', '--bundle', '--format=iife', '--global-name=THREE', '--minify', '--target=es2019',
                     '--outfile=build/three.bpcl.js', '--log-level=warning'], cwd=R, check=True)
     img_man = json.load(open(os.path.join(R, 'build/img.json')))
+    if '--sem-fotos' in sys.argv:      # monta o site sem as fotos aéreas do mapa de aptidão (ver COM_FOTOS em src/dados.py)
+        DD.COM_FOTOS = False
+        img_man = {k: v for k, v in img_man.items() if not k.startswith('apt_')}
     tpl = le('src/index.tpl.html'); css = le('src/estilo.css'); app = le('src/app.js'); three = le('build/three.bpcl.js')
     modelo_b64 = b64('build/modelo.bin.gz')
     extras_b64 = b64('build/extras.bin.gz')          # mobiliário e plantio: chegam depois do volume, sem atrasar a abertura
     expl_b64 = b64('build/explodida.bin.gz')        # o edifício em faixas por nível, para a axonometria explodida
+    apt_b64 = b64('build/aptidao.bin.gz')           # mapa de aptidão: lotes, zoneamento e município (só é aberto na folha "Aptidão")
     pesos = ('300', '400', '500', '600')
 
     def fontes(url):
@@ -58,7 +62,8 @@ def main():
     open(W + '/three.bpcl.js', 'w', encoding='utf-8').write(three)
     open(W + '/app.js', 'w', encoding='utf-8').write(app)
     open(W + '/explodida.js', 'w', encoding='utf-8').write('/* axonometria explodida: o edifício em faixas por nível (binário gzip em base64) */\nwindow.BPCL_EXPL = "' + expl_b64 + '";\nwindow.dispatchEvent(new Event("bpcl-expl"));\n')
-    scripts = '\n'.join('<script src="%s"></script>' % s for s in ('three.bpcl.js', 'dados.js', 'modelo.js', 'app.js')) + '\n<script src="extras.js" async></script>\n<script src="explodida.js" async></script>'
+    open(W + '/aptidao.js', 'w', encoding='utf-8').write('/* mapa de aptidão: lotes de São Paulo com 5.000 m² ou mais, zoneamento por grau de aptidão e município (binário gzip em base64) */\nwindow.BPCL_APT = "' + apt_b64 + '";\nwindow.dispatchEvent(new Event("bpcl-apt"));\n')
+    scripts = '\n'.join('<script src="%s"></script>' % s for s in ('three.bpcl.js', 'dados.js', 'modelo.js', 'app.js')) + '\n<script src="extras.js" async></script>\n<script src="explodida.js" async></script>\n<script src="aptidao.js" async></script>'
     # as quatro fontes vão embutidas na página (data:), como na cópia offline: numa moldura isolada, arquivo de fonte à parte depende de CORS
     fontes_b64 = fontes(lambda p: 'data:font/woff2;base64,' + b64('build/fontes/poppins-%s.woff2' % p))
     # o itálico leve é só da dedicatória, que repete a do caderno
@@ -75,7 +80,7 @@ def main():
     def sc(txt):
         return '<script>\n' + txt.replace('</script', '<\\/script') + '\n</script>'
     scripts = '\n'.join([sc(three), sc('window.BPCL_DADOS = ' + json.dumps(d2, ensure_ascii=False) + ';'),
-                         sc('window.BPCL_IMG = ' + json.dumps(imgs) + ';'), sc('window.BPCL_MODELO = "' + modelo_b64 + '";'), sc('window.BPCL_EXTRAS = "' + extras_b64 + '";'), sc('window.BPCL_EXPL = "' + expl_b64 + '";'), sc(app)])
+                         sc('window.BPCL_IMG = ' + json.dumps(imgs) + ';'), sc('window.BPCL_MODELO = "' + modelo_b64 + '";'), sc('window.BPCL_EXTRAS = "' + extras_b64 + '";'), sc('window.BPCL_EXPL = "' + expl_b64 + '";'), sc('window.BPCL_APT = "' + apt_b64 + '";'), sc(app)])
     html = tpl.replace('<!--@@OG@@-->\n', '').replace('/*@@FONTES@@*/', fontes_b64).replace('/*@@CSS@@*/', css).replace('<!--@@SCRIPTS@@-->', scripts)
     nome = O + '/Biblioteca-Parque_Campo_Limpo_3D.html'
     open(nome, 'w', encoding='utf-8').write(html)
